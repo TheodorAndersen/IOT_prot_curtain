@@ -1,7 +1,9 @@
-// Smart Curtains firmware v4.1c · protocol v4.1 = v4 + calibration from the app (see 05_final_project/lorawan/PROTOCOL.md)
+// Smart Curtains firmware v4.1d · protocol v4.1 = v4 + calibration from the app (see 05_final_project/lorawan/PROTOCOL.md)
 // v4.1b: radio watchdog. When the RN2483 stops answering, re-sync its baud rate, else reset it and rejoin.
 // v4.1c (27 Nov): buttons rewired (UP D5, STOP D4, DOWN D3). Power saving: the CPU sleeps (Idle mode) between
 //   loop passes while the motor stands still, unused parts of the chip are switched off, the ADC is on only while reading.
+// v4.1d (27 Nov, for testing): on the USB link, automatic mode decides every 5 s (5 min on LoRa) and the
+//   airtime budget is off (it only matters on the radio).
 // Board: Arduino Pro Mini 3.3 V / 8 MHz. Wiring (27 Nov; otherwise as in the 08_Curtain_Controller reference):
 //   A0 outdoor LDR · A1 indoor LDR · buttons UP D5, DOWN D3, STOP D4 (HIGH = pressed, external pull-downs)
 //   ULN2003 IN1..IN4 on D6..D9 · RN2483 TX → D10, RX ← D11, RST D12 · no home switch: calibrate with the buttons
@@ -13,7 +15,8 @@
 //   LoRa (live): the RN2483 joins TTN (OTAA, Class C when its firmware supports it) and carries the same bytes.
 // Always on USB, whichever link is active:
 //   "#..." debug lines (never sent over LoRa). "#R ..." = radio status, "#R> ..." = raw RN2483 reply.
-//   Test-only input: "BTN U|D|S" (virtual button), "TICK <seconds>" (decision interval), "CAL" (start calibration),
+//   Test-only input: "BTN U|D|S" (virtual button), "TICK <seconds>" (decision interval; default 5 s on USB,
+//   300 s on LoRa), "CAL" (start calibration),
 //   "STATE", "LINK U|L", "RADIO <command>" (raw RN2483 command while joined, e.g. "RADIO mac get dr")
 #include <EEPROM.h>
 #include <SoftwareSerial.h>
@@ -68,8 +71,14 @@ byte calStep = 0;                              // calibration: 0 off, 1 looking 
 // ---------- light ----------
 unsigned long tickMs = 300000UL, tickStart = 0, lastSample = 0, sumOut = 0, sumIn = 0;
 unsigned int samples = 0, liveOut = 0, liveIn = 0;
-byte outPct = 0, inPct = 0;                    // last 5-min averages, 0-100 %
+byte outPct = 0, inPct = 0;                    // light averaged over the last tick, 0-100 %
 bool openArmed = true;                         // sun-open waits for darkness after any close
+
+// The decision interval (tick) follows the link: 5 min on LoRa (real use: calm, saves airtime), 5 s on USB
+// (bench testing: automatic mode reacts at once). "TICK <s>" overrides it until the next link change or reset.
+const unsigned long TICK_LORA_MS = 300000UL, TICK_USB_MS = 5000UL;
+void setTick(unsigned long ms) { tickMs = ms; tickStart = millis(); sumOut = sumIn = samples = 0; }
+void tickForLink() { setTick(st.link == LINK_USB ? TICK_USB_MS : TICK_LORA_MS); }
 
 // ---------- uplink + budget guard ----------
 long allowance = 3000;                         // ms of airtime; refills at 30 s/day
@@ -111,8 +120,9 @@ byte parseHex(const char *p, byte *b, byte max) {          // returns the byte c
 }
 
 void sendState(byte reason, bool force) {
-  if (!force && allowance < costMs) { havePending = true; pendingReason = reason; return; }
-  allowance -= costMs;
+  bool radio = st.link == LINK_LORA;                           // the airtime budget only matters on the radio
+  if (radio && !force && allowance < costMs) { havePending = true; pendingReason = reason; return; }
+  if (radio) allowance -= costMs;
   havePending = false;
   lastSent = millis();
   byte f = (st.autoMode ? F_AUTO : 0) | (dir ? F_MOVING : 0) | (calibrated() ? F_CAL : 0) |
@@ -460,7 +470,7 @@ void handleLine(char *s) {
     if (s[4] && k) press(k - "UDS");
   } else if (!strncmp(s, "TICK ", 5)) {
     long sec = atol(s + 5);
-    if (sec >= 5 && sec <= 3600) { tickMs = sec * 1000UL; tickStart = millis(); }
+    if (sec >= 5 && sec <= 3600) setTick(sec * 1000UL);
   } else if (!strcmp(s, "CAL")) {
     startCalibration();
     sendState(R_HEARTBEAT, true);
@@ -471,6 +481,7 @@ void handleLine(char *s) {
     if (l != st.link) {
       st.link = l; save();
       if (l == LINK_LORA) radioStart(); else { radioStop(); costMs = 51; }
+      tickForLink();
       printLink();
       sendState(R_HEARTBEAT, true);                          // tell the backend where we are, on the new link
     } else printLink();
@@ -572,11 +583,12 @@ void setup() {
   }
   if (st.travel < 0 || st.pos < 0 || st.pos > st.travel) { st.travel = 0; st.pos = 0; save(); }
   if (st.link > LINK_LORA) { st.link = LINK_USB; save(); }  // EEPROM from before the LoRa link existed
+  tickForLink();
   goal = st.pos;
   outPct = pct(readLight(PIN_OUT));
   inPct = pct(readLight(PIN_IN));
   powerSetup();                                              // after the first readings: this switches the ADC off
-  Serial.println(F("# Smart Curtains fw v4.1c"));
+  Serial.println(F("# Smart Curtains fw v4.1d"));
   printResetCause(resetFlags);
   printLink();
   if (st.link == LINK_LORA) radioStart(); else radioStop();
