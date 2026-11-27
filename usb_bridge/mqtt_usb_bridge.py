@@ -34,6 +34,10 @@ LINK_TOPIC, BRIDGE_TOPIC = 'curtain/link', 'curtain/bridge'
 CMD_TOPIC = 'curtain/board-cmd'     # test hook: "BTN U|D|S" or "STATE" is passed to the board (e.g. mosquitto_pub)
 SCHEMES = {'mqtt': (1883, False, 'tcp'), 'mqtts': (8883, True, 'tcp'),
            'ws': (80, False, 'websockets'), 'wss': (443, True, 'websockets')}
+BOOT_WAIT = 2.5         # s after opening the port before the first LINK command (opening it resets the board)
+LINK_RETRY = 3.0        # s to wait for the board's "#R link usb|lora" answer before sending LINK again
+LINK_TRIES = 5          # then give up and say so
+LINK_LINE = re.compile(r'#R link (usb|lora)')
 
 
 def read_env(path):
@@ -131,7 +135,10 @@ def main():
 
     user = f'{args.app}@{args.tenant}' if args.tenant else args.app
     base = f'v3/{user}/devices/{args.dev}'
-    state = {'link': None, 'ser': None, 'booted': False}
+    # link: what the backend wants. board_link: what the board last said ("#R link ..." at boot and after
+    # every LINK command). A LINK command can get lost, e.g. when it arrives while the board is still
+    # starting after being plugged in, so it is resent until the board confirms it.
+    state = {'link': None, 'ser': None, 'booted': False, 'board_link': None, 'link_sent': 0.0, 'link_tries': 0}
     lock = threading.Lock()
 
     def board(text):
@@ -149,7 +156,24 @@ def main():
 
     def tell_link():
         if state['booted'] and state['link']:
+            state['link_sent'], state['link_tries'] = time.time(), state['link_tries'] + 1
             board('LINK L' if state['link'] == 'ttn' else 'LINK U')
+
+    def check_link():
+        """Called often from the serial loop: resend LINK until the board reports the wanted link."""
+        want = state['link']
+        if not state['booted'] or want is None or state['board_link'] == want:
+            return
+        if time.time() - state['link_sent'] < LINK_RETRY:
+            return
+        if state['link_tries'] < LINK_TRIES:
+            if state['link_tries']:
+                print('  board did not confirm the link, sending it again', flush=True)
+            tell_link()
+        elif state['link_tries'] == LINK_TRIES:
+            state['link_tries'] += 1                        # say it once
+            print(f'!! the board did not switch to {want.upper()} after {LINK_TRIES} tries. '
+                  'Is it powered? Unplug and replug it to try again.', flush=True)
 
     def on_connect(c, userdata, flags, reason, props):
         if reason.is_failure:
@@ -183,9 +207,10 @@ def main():
         if msg.topic == LINK_TOPIC:
             link = msg.payload.decode('ascii', 'replace').strip()
             if link in ('usb', 'ttn') and link != state['link']:
-                state['link'] = link
+                state['link'], state['link_tries'] = link, 0
                 print(f'Link is now {link.upper()} (set in the app)', flush=True)
-                tell_link()
+                if state['board_link'] != link:
+                    tell_link()
             return
         if state['link'] == 'ttn':
             print('  (ignored a USB downlink: the link is TTN)', flush=True)
@@ -239,9 +264,10 @@ def main():
                 continue
             with lock:
                 state['ser'], state['booted'] = ser, False
+                state['board_link'], state['link_sent'], state['link_tries'] = None, 0.0, 0
             client.publish(BRIDGE_TOPIC, 'online', qos=1, retain=True)
             print(f'Board on {port}. Waiting for it to boot...', flush=True)
-            boot_at = time.time() + 2.5
+            boot_at = time.time() + BOOT_WAIT
             buf = b''
             try:
                 while True:
@@ -249,11 +275,14 @@ def main():
                         state['booted'] = True
                         if state['link'] is None:                 # keep the board's saved link until the backend says
                             print('Link: waiting for the backend (the board keeps its saved link)', flush=True)
-                        tell_link()
+                    check_link()
                     buf += ser.read(256)
                     while b'\n' in buf:
                         raw, buf = buf.split(b'\n', 1)
                         s = raw.decode('utf-8', errors='replace').strip()
+                        m = LINK_LINE.fullmatch(s)
+                        if m:
+                            state['board_link'] = 'ttn' if m.group(1) == 'lora' else 'usb'
                         if not s or (s.startswith('#L') and not args.verbose):
                             continue
                         if s.startswith('UL ') and state['link'] != 'ttn':
