@@ -1,9 +1,18 @@
-// Smart Curtains firmware v4.1d · protocol v4.1 = v4 + calibration from the app (see 05_final_project/lorawan/PROTOCOL.md)
+// Smart Curtains firmware v4.1f · protocol v4.1 = v4 + calibration from the app (see 05_final_project/lorawan/PROTOCOL.md)
 // v4.1b: radio watchdog. When the RN2483 stops answering, re-sync its baud rate, else reset it and rejoin.
 // v4.1c (27 Nov): buttons rewired (UP D5, STOP D4, DOWN D3). Power saving: the CPU sleeps (Idle mode) between
 //   loop passes while the motor stands still, unused parts of the chip are switched off, the ADC is on only while reading.
 // v4.1d (27 Nov, for testing): on the USB link, automatic mode decides every 5 s (5 min on LoRa) and the
 //   airtime budget is off (it only matters on the radio).
+// v4.1e (2 Dec): optional "real product" build for the power measurement (power/POWER_ANALYSIS.md), compiled with
+//   -DCLASS_A_BUILD=1: Class A, a state uplink every 5 min, the radio sleeps ("sys sleep") between uplinks. App
+//   commands can only arrive right after an uplink, and only if "Supports class C" is unticked on the TTN end device.
+//   The default build (Class C) is the demo firmware and behaves exactly like v4.1d.
+// v4.1f (2 Dec): the Class A build = the "real product": while the radio sleeps, the CPU goes into deep sleep
+//   (power-down, ~µA) instead of idle sleep. The watchdog wakes it every 8 s (light readings, decisions, the 5-min
+//   check-in); a button or the USB serial line wakes it at once. millis() is moved on 8 s per watchdog wake-up
+//   (±10 %). No "#L" line in this build. Deep sleep needs Class A: in Class C a downlink can arrive at any moment and
+//   waking from deep sleep would lose its first bytes, so the demo build keeps idle sleep.
 // Board: Arduino Pro Mini 3.3 V / 8 MHz. Wiring (27 Nov; otherwise as in the 08_Curtain_Controller reference):
 //   A0 outdoor LDR · A1 indoor LDR · buttons UP D5, DOWN D3, STOP D4 (HIGH = pressed, external pull-downs)
 //   ULN2003 IN1..IN4 on D6..D9 · RN2483 TX → D10, RX ← D11, RST D12 · no home switch: calibrate with the buttons
@@ -22,6 +31,10 @@
 #include <SoftwareSerial.h>
 #include <avr/power.h>
 #include <avr/sleep.h>
+#include <avr/wdt.h>
+#ifndef CLASS_A_BUILD
+#define CLASS_A_BUILD 0                        // 1 = the "real product" build: Class A + deep sleep (v4.1e/f above)
+#endif
 #if __has_include("Credentials.h")
 #include "Credentials.h"                       // appEui, appKey for the OTAA join (private: not in the hand-in zip)
 const bool HAVE_KEYS = true;
@@ -47,7 +60,9 @@ enum { A_SUN_OPEN = 1, A_SUN_CLOSE = 2, A_MAINTAIN = 4 };      // auto config bi
 enum { A_AUTOMATIC = 8, A_DAY = 16, A_SET_MODE = 32, A_SET_DAY = 64 };  // v4: mode and day in the same downlink
 enum { LINK_USB = 0, LINK_LORA = 1 };
 const unsigned long HEARTBEAT_MS = 3600000UL;
-const unsigned long POLL_MS = 60000UL;         // Class A only: a downlink can only arrive right after an uplink
+// Class A only: a downlink can only arrive right after an uplink. The Class A build checks in every 5 min
+// (288 × 51 ms = 14.7 s of TTN's 30 s/day at SF7); the Class C fallback (old radio firmware) every minute.
+const unsigned long POLL_MS = CLASS_A_BUILD ? 300000UL : 60000UL;
 const int DEADBAND = 5;                        // % indoor light error ignored by "maintain light"
 const int MAX_STEP = 25;                       // max % of travel per decision
 const long MIN_TRAVEL = 200;                   // calibration: top must be at least this many steps above the bottom
@@ -275,12 +290,14 @@ void downlink(const byte *b, byte n) {
 // One command at a time, written one character per loop pass, so the motor and buttons never wait for the radio.
 SoftwareSerial radio(RADIO_RX, RADIO_TX);
 enum { RS_OFF, RS_RESET, RS_BOOT, RS_BAUD, RS_SETUP, RS_JOINING, RS_RETRY, RS_IDLE, RS_TX, RS_TX_WAIT, RS_RAW,
-       RS_RESYNC, RS_RESYNC_CHECK };                     // watchdog: the radio stopped answering
+       RS_RESYNC, RS_RESYNC_CHECK,                       // watchdog: the radio stopped answering
+       RS_SLEEP };                                       // Class A build: the radio sleeps between uplinks
 byte rs = RS_OFF, setupStep = 0, dr = 5, joinFails = 0;
-bool classC = false;
+bool classC = false, waking = false;                     // waking: the re-sync below is a wake-up from "sys sleep"
 unsigned long rsSince = 0, txAfter = 0;
 char rIn[64], rOut[64], hweui[17];
 byte rInLen = 0, rOutLen = 0, rOutPos = 0;
+unsigned int deepSleeps = 0;                             // Class A build: deep-sleep wake-ups since the radio last woke
 
 void enter(byte s) { rs = s; rsSince = millis(); }
 void radioCmd(const __FlashStringHelper *cmd, const char *arg, byte next) {
@@ -293,7 +310,7 @@ void radioCmd(const __FlashStringHelper *cmd, const char *arg, byte next) {
 
 void radioStart() {                                          // hardware reset, then auto-baud, then the join script
   pinMode(RADIO_RST, OUTPUT); digitalWrite(RADIO_RST, LOW);
-  rOutLen = rOutPos = rInLen = 0; classC = false;
+  rOutLen = rOutPos = rInLen = 0; classC = false; waking = false;
   enter(RS_RESET);
   Serial.println(F("#R starting"));
 }
@@ -322,7 +339,11 @@ void setupSend() {
     case 5: radioCmd(F("mac set appkey "), appKey, RS_SETUP); break;
     case 6: itoa(dr, n, 10); radioCmd(F("mac set dr "), n, RS_SETUP); break;
     case 7: radioCmd(F("mac set rx2 3 869525000"), "", RS_SETUP); break;   // TTN EU868 RX2: SF9
+#if CLASS_A_BUILD
+    case 8: radioCmd(F("mac set class a"), "", RS_SETUP); break;
+#else
     case 8: radioCmd(F("mac set class c"), "", RS_SETUP); break;
+#endif
     case 9: radioCmd(F("mac join otaa"), "", RS_SETUP); break;
   }
 }
@@ -342,7 +363,7 @@ void setupReply(char *s) {
       if (!HAVE_KEYS) { rejoinLater("no Credentials.h"); return; }
       break;
     }
-    case 8: classC = ok; break;                              // older RN2483 firmware: "invalid_param" → Class A
+    case 8: classC = ok && !CLASS_A_BUILD; break;            // older RN2483 firmware: "invalid_param" → Class A
     case 9:
       if (!ok) { rejoinLater(s); return; }
       enter(RS_JOINING);
@@ -372,6 +393,16 @@ void radioNoAnswer() {
   rOutLen = rOutPos = rInLen = 0;
   digitalWrite(RADIO_TX, LOW); delay(10); digitalWrite(RADIO_TX, HIGH); delay(2);
   radio.write((byte)0x55);
+  enter(RS_RESYNC);
+}
+
+// Class A build: the same break + 0x55 ends "sys sleep". The radio answers "ok" (ignored), then "sys get ver" checks it
+// is awake; if not, the watchdog path above resets it and rejoins.
+void radioWake() {
+  rOutLen = rOutPos = rInLen = 0;
+  digitalWrite(RADIO_TX, LOW); delay(10); digitalWrite(RADIO_TX, HIGH); delay(2);
+  radio.write((byte)0x55);
+  waking = true;
   enter(RS_RESYNC);
 }
 
@@ -407,9 +438,13 @@ void radioLine(char *s) {
       break;
     case RS_RAW: Serial.print(F("#R> ")); Serial.println(s); enter(RS_IDLE); break;
     case RS_RESYNC_CHECK:
-      if (!strncmp(s, "RN2483", 6)) { Serial.println(F("#R re-synced")); enter(RS_IDLE); txAfter = millis(); }
+      if (!strncmp(s, "RN2483", 6)) {
+        Serial.println(waking ? F("#R awake") : F("#R re-synced"));
+        waking = false; enter(RS_IDLE); txAfter = millis();
+      }
       break;
-    case RS_IDLE: Serial.print(F("#R? ")); Serial.println(s); break;   // unexpected: log it (e.g. a garbled mac_rx)
+    case RS_IDLE:
+    case RS_SLEEP: Serial.print(F("#R? ")); Serial.println(s); break;   // unexpected: log it (e.g. a garbled mac_rx)
     default: break;                                          // boot noise
   }
 }
@@ -452,6 +487,20 @@ void serviceRadio() {
         radioCmd(F("mac tx uncnf 1 "), h, RS_TX);
         Serial.print(F("#R tx ")); Serial.println(h);
       } else if (!classC && !upReady && millis() - lastSent >= POLL_MS) sendState(R_HEARTBEAT);
+#if CLASS_A_BUILD
+      else if (!upReady) {                                   // nothing to send: sleep until we wake it (24 h at most)
+        radioCmd(F("sys sleep 86400000"), "", RS_SLEEP);
+        Serial.println(F("#R asleep"));
+      }
+#endif
+      break;
+    case RS_SLEEP:                                           // wake it for the 5-min check-in or a new state
+      if (!upReady && millis() - lastSent >= POLL_MS) sendState(R_HEARTBEAT);
+      if (upReady && t >= 200) {                             // 200 ms: let it fall asleep first
+        Serial.print(F("# deep sleep: ")); Serial.print(deepSleeps); Serial.println(F(" wake-ups since the radio slept"));
+        deepSleeps = 0;
+        radioWake();
+      }
       break;
   }
 }
@@ -459,6 +508,7 @@ void serviceRadio() {
 // ---------- USB serial: test link + test-only commands ----------
 char line[40];
 byte used = 0;
+unsigned long lastUsbRx = 0;                                 // Class A build: no deep sleep for 5 s after USB input
 
 void handleLine(char *s) {
   if (!strncmp(s, "DL ", 3)) {
@@ -487,12 +537,14 @@ void handleLine(char *s) {
     } else printLink();
   } else if (!strncmp(s, "RADIO ", 6)) {
     if (rs == RS_IDLE && rOutPos >= rOutLen) radioCmd(F(""), s + 6, RS_RAW);
-    else Serial.println(rs == RS_OFF ? F("#R> (radio off: link is usb)") : F("#R> (radio busy, try again)"));
+    else Serial.println(rs == RS_OFF ? F("#R> (radio off: link is usb)") :
+                        rs == RS_SLEEP ? F("#R> (radio asleep: Class A build)") : F("#R> (radio busy, try again)"));
   }
 }
 
 void serviceLink() {
   while (Serial.available()) {
+    lastUsbRx = millis();
     char c = Serial.read();
     if (c == '\r') continue;
     if (c != '\n') { if (used < sizeof(line) - 1) line[used++] = c; continue; }
@@ -521,6 +573,7 @@ void serviceSensors() {
     sumOut = sumIn = samples = 0;
     if (!dir) decide(R_AUTO);
   }
+  if (CLASS_A_BUILD) return;                                 // real product: no debug line (it would keep the CPU awake)
   if (Serial.availableForWrite() < 50) return;               // never block the motor for debug output
   // #L outRaw inRaw outAvg% inAvg% posSteps travelSteps secondsToTick tickSeconds allowanceMs
   Serial.print(F("#L ")); Serial.print(liveOut); Serial.print(' '); Serial.print(liveIn); Serial.print(' ');
@@ -560,6 +613,49 @@ void idle() {
   sleep_mode();                                              // wakes on the next interrupt, at most ~2 ms later
 }
 
+// ---------- deep sleep (v4.1f, Class A build only) ----------
+// Power-down stops the clock, Timer0 (millis) and the UART; only the watchdog and pin changes wake it. Safe only while
+// the radio sleeps (Class A: nothing can arrive), the motor stands still, nothing waits to be sent and no button is
+// being debounced. Wake-ups: watchdog every 8 s; a button (D3/D4/D5) or USB input (D0) at once. The first characters
+// of USB input are lost while it wakes; the 5-s grace below keeps it awake for the rest of a test session.
+#if CLASS_A_BUILD
+extern volatile unsigned long timer0_millis;               // Arduino core (wiring.c): the counter behind millis()
+volatile bool wdtFired = false;
+ISR(WDT_vect) { wdtFired = true; }                           // interrupt only: no reset
+
+bool deepSleepOk() {
+  if (st.link != LINK_LORA || rs != RS_SLEEP || millis() - rsSince < 200) return false;
+  if (dir || upReady || rOutPos < rOutLen || millis() - lastUsbRx < 5000) return false;
+  for (byte i = 0; i < 3; i++) if (raw[i] != stable[i]) return false;
+  return true;
+}
+
+void deepSleep() {
+  Serial.flush();                                            // finish debug output: the UART stops in power-down
+  wdtFired = false;
+  cli();
+  MCUSR &= ~_BV(WDRF);
+  WDTCSR = _BV(WDCE) | _BV(WDE);                             // timed sequence: then interrupt mode, 8 s
+  WDTCSR = _BV(WDIE) | _BV(WDP3) | _BV(WDP0);
+  PCMSK2 = _BV(PCINT16) | _BV(PCINT19) | _BV(PCINT20) | _BV(PCINT21);   // D0 (USB RX), D3, D4, D5 (buttons)
+  PCIFR = _BV(PCIF2);
+  PCICR |= _BV(PCIE2);                                       // (SoftwareSerial's PCINT2 handler runs and ignores it)
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);
+  sleep_enable();
+  sleep_bod_disable();                                       // brown-out detector off while asleep (~20 µA)
+  sei();
+  sleep_cpu();
+  sleep_disable();
+  wdt_disable();
+  PCICR &= ~_BV(PCIE2); PCMSK2 = 0;                          // awake: pin changes must not reach SoftwareSerial
+  if (wdtFired) { cli(); timer0_millis += 8000; sei(); }     // millis() stood still for the 8 s
+  deepSleeps++;
+}
+#else
+bool deepSleepOk() { return false; }
+void deepSleep() {}
+#endif
+
 void printResetCause(byte f) {                               // "brown-out" = the supply dipped: check the power wiring
   Serial.print(F("# Reset:"));
   if (f & _BV(PORF)) Serial.print(F(" power-on"));
@@ -572,7 +668,9 @@ void printResetCause(byte f) {                               // "brown-out" = th
 
 void setup() {
   byte resetFlags = MCUSR; MCUSR = 0;
+  wdt_disable();
   Serial.begin(9600);
+  if (CLASS_A_BUILD) PORTD |= _BV(0);                       // pull-up on D0 (USB RX): no false wake-ups without the adapter
   for (byte i = 0; i < 3; i++) pinMode(BTN[i], INPUT);
   for (byte i = 0; i < 4; i++) pinMode(COIL[i], OUTPUT);
   coilsOff();
@@ -588,7 +686,8 @@ void setup() {
   outPct = pct(readLight(PIN_OUT));
   inPct = pct(readLight(PIN_IN));
   powerSetup();                                              // after the first readings: this switches the ADC off
-  Serial.println(F("# Smart Curtains fw v4.1d"));
+  Serial.println(CLASS_A_BUILD ? F("# Smart Curtains fw v4.1f real product: Class A + deep sleep")
+                               : F("# Smart Curtains fw v4.1f demo: Class C + idle sleep"));
   printResetCause(resetFlags);
   printLink();
   if (st.link == LINK_LORA) radioStart(); else radioStop();
@@ -603,5 +702,5 @@ void loop() {
   serviceSensors();
   serviceBudget();
   serviceRadio();
-  idle();
+  if (deepSleepOk()) deepSleep(); else idle();
 }
