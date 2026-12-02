@@ -8,19 +8,19 @@
 
 **Decision (user, 27 Nov, confirmed 2 Dec):** the demo runs **Class C**, because instant app control is part of it. The report and the poster describe the **real product as Class A**. It will not be built.
 
-| | Version 1 (26 Nov) | Demo now (Class C, firmware v4.1c+, LED removed) | Real product (Class A) |
+| | Version 1 (26 Nov) | Demo now (Class C, firmware v4.1c+) | Real product (Class A) |
 |---|---|---|---|
 | Radio | 14 mA, always listening | 14 mA, always listening | 0.04 mA average (sleeps, 5-min check-ins) |
 | Microcontroller | 3.5 mA, never sleeps | ≈ 1 mA, Idle sleep (awake 4.5 %) | 0.01 mA, power-down sleep |
-| Power LED | 1.5 mA | 0 (removed) | 0 (removed) |
+| Power LED | 1.5 mA | 1.5 mA (still on the board) | 0 (not on its own PCB) |
 | Motor + sensors + regulator | 0.08 Wh/day | 0.08 Wh/day | 0.08 Wh/day |
-| **Energy a day** | **2.36 Wh** | **1.88 Wh (−20 %)** | **0.086 Wh (−96 %)** |
-| One 18650 cell lasts | 4 days | 5.1 days | 110 days ≈ 3.6 months |
+| **Energy a day** | **2.36 Wh** | **2.06 Wh (−13 %)** | **0.086 Wh (−96 %)** |
+| One 18650 cell lasts | 4 days | 4.6 days | 110 days ≈ 3.6 months |
 
 What each change saves, as a share of version 1's energy (the same in any order):
 - **Radio, Class C → A: −71 %.** Cost: app commands arrive within 5 min instead of ~1 s. The buttons stay instant.
 - **Sleep mode: −18 %.** Idle sleep has been in the firmware since v4.1c and gives −13 % now. The other 5 % needs power-down sleep, which only works in Class A (in Class C, waking up loses the start of a downlink).
-- **Power LED removed: −8 %.** Software can't do this: the LED is wired straight to the supply. It is **off on the demo board** (the user, 2 Dec).
+- **No power LED: −8 %.** Software can't do this: the LED is wired straight to the supply. The real product's own PCB leaves it out. On the demo board it is **still on** (the green LED that stays lit, photo 2 Dec; the D13 LED is held off by the firmware). Desoldering it would take the demo to 1.88 Wh (−20 %).
 
 Already in the firmware (v4.1c, 27 Nov, `powerSetup()` and `idle()`): Idle sleep at the end of every loop pass, SPI/I²C/Timer1/Timer2/analog comparator off, ADC on only while reading, digital input buffers on A0/A1 off, D13 LED held off, motor coils off after every move.
 
