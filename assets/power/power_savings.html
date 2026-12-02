@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solvej – power saved</title>
+<!--
+  Poster graphic: energy per day, version 1 vs. demo vs. real product.
+  Numbers (Wh/day at the 5 V input, estimates, see POWER_ANALYSIS.md):
+    version 1     radio 1.68, MCU 0.42, power LED 0.18, motor + sensors 0.08  = 2.36
+    demo now      radio 1.68, MCU 0.12, power LED 0 (removed), motor + sensors 0.08 = 1.88 (-20 %)
+    real product  radio 0.005, MCU 0.001, power LED 0, motor + sensors 0.08   = 0.086 (-96 %)
+  Bar scale: 330 px = 2.36 Wh/day. Palette validated with the dataviz validator (light mode, all checks pass).
+  Render: Edge headless --screenshot (PNG) and --print-to-pdf (vector), 720 x 360 CSS px.
+-->
+<style>
+  @page { size: 720px 360px; margin: 0; }
+  :root {
+    --surface: #fcfcfb; --ink: #1d2545; --ink2: #4a5068; --muted: #6b7080; --rule: #d9dbe3;
+    --radio: #2f5fd0; --mcu: #e0612b; --led: #8a5cd0; --kept: #a9adb8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 720px; height: 360px; background: var(--surface); }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); padding: 20px 26px 16px; display: flex; flex-direction: column; gap: 14px;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .head { display: flex; align-items: baseline; gap: 14px; }
+  .hero { font-size: 64px; font-weight: 700; line-height: 0.9; letter-spacing: -1px; }
+  .claim { font-size: 21px; font-weight: 600; line-height: 1.2; }
+  .claim span { display: block; font-size: 16px; font-weight: 400; color: var(--ink2); }
+  .rows { display: grid; grid-template-columns: 150px 1fr; row-gap: 10px; align-items: center; }
+  .lab { font-size: 15px; font-weight: 600; line-height: 1.15; }
+  .lab small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .bar { display: flex; align-items: center; }
+  .track { height: 28px; border-left: 2px solid var(--ink2); display: flex; gap: 2px; align-items: stretch; padding: 0; }
+  .seg { height: 28px; }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .val { font-size: 15px; font-weight: 600; padding-left: 10px; white-space: nowrap; }
+  .val b { font-weight: 700; }
+  .val small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 12px; font-size: 13px; line-height: 1.25; }
+  .legend div { display: flex; gap: 6px; align-items: flex-start; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; margin-top: 2px; }
+  .legend b { display: block; }
+  .legend span { color: var(--ink2); }
+  .foot { font-size: 11.5px; color: var(--muted); line-height: 1.3; border-top: 1px solid var(--rule); padding-top: 7px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="hero">96 %</div>
+    <div class="claim">less energy than version 1
+      <span>One 18650 battery: <b>4 days → 3.6 months</b> (real product, Class A)</span></div>
+  </div>
+
+  <div class="rows" role="img" aria-label="Energy per day: version 1 2.36 Wh, demo now 1.88 Wh, real product 0.09 Wh">
+    <div class="lab">Version 1<small>26 Nov · nothing sleeps</small></div>
+    <div class="bar"><div class="track">
+      <div class="seg" style="width:11px;background:var(--kept)"></div>
+      <div class="seg" style="width:25px;background:var(--led)"></div>
+      <div class="seg" style="width:59px;background:var(--mcu)"></div>
+      <div class="seg" style="width:235px;background:var(--radio)"></div>
+    </div><div class="val">2.36 Wh/day</div></div>
+
+    <div class="lab">Demo now<small>Class C · sleep · no LED</small></div>
+    <div class="bar"><div class="track">
+      <div class="seg" style="width:11px;background:var(--kept)"></div>
+      <div class="seg" style="width:17px;background:var(--mcu)"></div>
+      <div class="seg" style="width:235px;background:var(--radio)"></div>
+    </div><div class="val">1.88 Wh/day <small>−20 %</small></div></div>
+
+    <div class="lab">Real product<small>Class A · deep sleep</small></div>
+    <div class="bar"><div class="track">
+      <div class="seg" style="width:12px;background:var(--kept)"></div>
+    </div><div class="val">0.09 Wh/day <small>−96 %</small></div></div>
+  </div>
+
+  <div class="legend">
+    <div><i class="sw" style="background:var(--radio)"></i><p><b>Radio</b><span>Class C → A: −71 %</span></p></div>
+    <div><i class="sw" style="background:var(--mcu)"></i><p><b>Microcontroller</b><span>Sleep mode: −18 %</span></p></div>
+    <div><i class="sw" style="background:var(--led)"></i><p><b>Power LED</b><span>Removed: −8 %</span></p></div>
+    <div><i class="sw" style="background:var(--kept)"></i><p><b>Motor + sensors</b><span>Kept: 3 %</span></p></div>
+  </div>
+
+  <div class="foot">Class A trade-off: app commands arrive within 5 minutes instead of ~1 second; the buttons on the blind stay instant.
+    Estimates from datasheet values (5 V supply), not yet measured.</div>
+</body>
+</html>
