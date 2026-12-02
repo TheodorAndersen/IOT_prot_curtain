@@ -1,12 +1,35 @@
 # Power analysis: Smart Curtains (Group 7)
 
-26 Nov 2026, result added 2 Dec. Estimates by Claude from the firmware, schematic Rev B and typical datasheet values. **Nothing here is measured with a meter yet** (only the CPU's 4.5 % awake time was measured, in firmware). Replace the numbers with measurements before the report (see "Measure every state"). AI use: declare it in the report.
+26 Nov 2026, measured 2 Dec. **The two waiting currents in "Result" are measured with a multimeter.** Everything else in this file is an estimate by Claude from the firmware, schematic Rev B and typical datasheet values (plus the CPU's 4.5 % awake time, measured in firmware). AI use: declare it in the report.
 
-## Result (2 Dec): 96 % less energy than version 1
+## Result (2 Dec, measured): the real-product build draws 66 % less than the demo
 
-![Power saved: version 1, demo now, real product](power_savings.png)
+![Measured current while waiting: demo 17.2 mA, real-product build 5.8 mA](power_savings.png)
 
-**Decision (user, 27 Nov, confirmed 2 Dec):** the demo runs **Class C**, because instant app control is part of it. The report and the poster describe the **real product as Class A**. It will not be built.
+Multimeter in series, 2 Dec afternoon, by Hákon. Same breadboard prototype, motor still, **power LED on in both**.
+
+| Waiting, nothing moving | Firmware | Measured | Estimate before measuring |
+|---|---|---|---|
+| **Demo: Class C + idle sleep** (radio always listening, CPU in idle sleep) | v4.1f demo build | **17.2 mA** | 17.2 mA (2.06 Wh/day at 5 V) |
+| **Real product: Class A + deep sleep** (radio asleep between 5-min check-ins, CPU in deep sleep) | v4.1f real-product build (`CLASS_A_BUILD`) | **5.8 mA (−66 %)** | 1.8 mA |
+| Earlier test: Class A + idle sleep (radio asleep, CPU in idle sleep) | v4.1e Class A test build | 5.8 mA | 2.8 mA |
+
+- **Saved: 11.4 mA = 66 %.** That is the radio sleeping between check-ins (Class A) and the CPU in deep sleep, together.
+- **Battery** (one 18650, ≈ 9.5 Wh usable, at the 5 V input): demo 17.2 mA = 2.06 Wh/day = **4.6 days**; real-product build 5.8 mA = 0.70 Wh/day = **13.6 days ≈ 2 weeks**.
+- **The demo matched the estimate exactly.** The real-product build is **4 mA above its 1.8 mA estimate, not explained yet.** Likely causes:
+  1. The radio not fully asleep. An awake, idle RN2483 draws ≈ 2.8 mA (datasheet).
+  2. The CPU not in deep sleep at that moment (idle sleep ≈ 1 mA). The idle-sleep test build read the same 5.8 mA, which points this way. The firmware's proof, the line `# deep sleep: N wake-ups since the radio slept` at each 5-min check-in (≈ 37 expected), was **not read** before the demo build went back on.
+  3. The light-sensor dividers, the regulator or the radio module board drawing more than assumed.
+
+  Radio idle 2.8 + CPU idle 1 + power LED 1.5 + sensors and regulator 0.25 ≈ 5.6 mA, close to 5.8, so 1 + 2 together would explain it.
+- **To settle it (after the exam):** flash the real-product build (`-DCLASS_A_BUILD=1`, AGENTS.md §7), wait for the `# deep sleep:` line, then measure again. Then measure the parts one at a time: power LED (lift its resistor), sensor dividers, radio module.
+- **Not recorded:** which line the meter was in (5 V into RAW or 3.3 V). The current is the same on both sides of the linear regulator, so the comparison holds either way.
+- **Measuring tip:** with the meter in series the board resets (`# Reset: brown-out`) while the radio starts or sends (≈ 40 mA peaks through the meter's shunt). Use the mA range and read only once the radio has joined and gone quiet.
+
+**Decision (user, 27 Nov, confirmed 2 Dec):** the demo runs **Class C**, because instant app control is part of it. The report and the poster describe the **real product as Class A**. It will not be built as a product. The real-product *build* of the firmware exists only to measure it.
+
+## Estimates (26 Nov – 2 Dec, before measuring)
+Kept for the report's method section. **The measurement above shows the model misses ≈ 4 mA in the Class A build, so the "real product" column is a target, not a result.** The poster shows only the measured numbers (since 2 Dec evening).
 
 | | Version 1 (26 Nov) | Demo now (Class C, firmware v4.1c+) | Real product (Class A) |
 |---|---|---|---|
@@ -30,7 +53,7 @@ Already in the firmware (v4.1c, 27 Nov, `powerSetup()` and `idle()`): idle sleep
 
 The three further changes below (sensors switched, low-standby regulator, faster motor) would take the real product from 3.6 to about 7 months.
 
-Files: `power_savings.png` (poster, 3240 × 1620 px), `power_savings.pdf` (vector), source `power_savings.html` (rendered with Edge headless `--screenshot` / `--print-to-pdf`).
+Files: `power_savings.png` (3240 × 1620 px; since 2 Dec evening it shows the **measured** result, same as the Figma poster), `power_savings.pdf` (vector), source `power_savings.html` (rendered with Edge headless `--screenshot` / `--print-to-pdf`).
 
 > **Also found 27 Nov:** a short between the 5 V and 3.3 V rails on the breadboard. It is the likely cause of the radio reboots and USB-adapter crashes on 26 Nov. With the short in place, firmware v4.1c rebooted every 7–15 s; without it, it ran cleanly. The firmware prints the reset cause at boot (`# Reset: … brown-out` means the supply dipped).
 
@@ -49,7 +72,7 @@ On mains, today's use is only about 0.9 kWh a year (a couple of kroner). So this
 | Radio while waiting | 2 | 10 | Class C = receiver on 24/7 (~14 mA); the radio never sleeps |
 | Microcontroller | 2 | 10 | Never sleeps: busy loop, ADC on, `#L` debug line every second, power LED on |
 | Supply and sensors | 3 | 9 | Linear 5 V → 3.3 V regulator (~34 % of the electronics' power is heat), LDR dividers always powered, brown-out problem open |
-| Measured | 1 | 10 | No current measurements yet |
+| Measured | 1 → 6 | 10 | 2 Dec: the waiting current of both builds (17.2 mA and 5.8 mA). Still missing: each part on its own, the motor, and why the Class A build is 4 mA above the estimate |
 | **Overall** | **4** | **10** | |
 
 ## Where the energy goes today
@@ -108,10 +131,14 @@ Energy per day: 2.36 Wh → 0.68 → 0.27 → 0.086 → 0.068 → 0.056 → **0.
 - **When:** optional before the demo.
 
 ### 4. Power the light sensors only while reading them
-- **How:** feed the top of both LDR dividers from A2/A3 instead of +3V3, and read every 30 s instead of every second.
+- **How:** feed the top of both LDR dividers from A2/A3 instead of +3V3, switched on only for the reading.
+- **Light measurement, decided 2 Dec (user):**
+  - **Demo now:** both sensors are read **once a second**; a running **5-minute average** is kept in RAM; the blind decides **every 5 min** (every 5 s on the USB test link). Nothing is saved to EEPROM and **no light data is sent** over LoRaWAN.
+  - **Real product:** the microcontroller **wakes from deep sleep every 5 min**, powers the sensors, takes **5 quick readings** (milliseconds apart) and averages them, decides, sends a status only if something changed (same wake-up as the Class A check-in), then goes back to deep sleep. Still nothing saved or sent.
+  - **Why it's enough:** daylight changes slowly, and the ±5 % deadband plus the 25 %-per-decision limit stop a passing cloud from moving the blind. The cost: a single cloud at the exact moment of a reading can still count; if that turns out to matter, wake every minute and average 5 readings (still almost free, the radio stays asleep).
 - **Trade-off:**
   - It needs one rewire and a schematic update (keep all the Rev B safety parts).
-  - Readings come up to 30 s late, which doesn't matter with 5-min decisions.
+  - The blind reacts to light at most every 5 min, the same as now.
 - **When:** after the demo.
 
 ### 5. Use a low-standby regulator
