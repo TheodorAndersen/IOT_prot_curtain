@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Solvej – power measured</title>
+<title>Solvej – power: original, demo, real product</title>
 <!--
-  Poster graphic: current while waiting, measured with a multimeter in series on 2 Dec (Hakon), same breadboard prototype,
-  power LED on in both builds (see POWER_ANALYSIS.md "Measured"):
-    demo build          Class C + idle sleep  (fw v4.1f demo)          17.2 mA
-    real-product build  Class A + deep sleep  (fw v4.1f CLASS_A_BUILD)   5.8 mA  (-66 %)
-  The demo bar is split into what both builds still draw (5.8) and what Class A + deep sleep saves (11.4).
-  Battery: one 18650, 9.5 Wh usable, at the 5 V input: 17.2 mA -> 2.06 Wh/day -> 4.6 days; 5.8 mA -> 0.70 Wh/day -> 13.6 days.
-  Bar scale: 330 px = 17.2 mA. Same layout as the Figma poster's "Power savings chart".
-  Render: Edge headless --screenshot (PNG) and --print-to-pdf (vector), 720 x 360 CSS px.
+  Poster graphic: current while waiting. Same content as the Figma poster's "Power savings chart".
+    original      no sleep (fw v4.1b, 26 Nov)            ~19.7 mA  ESTIMATE: demo measured + 2.5 mA (CPU awake 100 % instead of idle sleep)
+    demo          Class C + idle sleep (fw v4.1f demo)    17.2 mA  measured (-13 % vs original)
+    real product  Class A + deep sleep (CLASS_A_BUILD)     5.8 mA  measured (-71 % vs original, -66 % vs demo)
+  Measured with a multimeter in series on 2 Dec (Hakon), same breadboard prototype, power LED on (see POWER_ANALYSIS.md "Result").
+  Segments: grey = still drawn in all (5.8), blue = saved by Class A + deep sleep (11.4, measured), orange = saved by idle sleep (~2.5, estimate).
+  Battery: one 18650, 9.5 Wh usable, at the 5 V input: 19.7 mA -> 4.0 days; 17.2 mA -> 4.6 days; 5.8 mA -> 13.6 days.
+  Bar scale: 330 px = 19.7 mA. Render: Edge headless --screenshot (PNG) and --print-to-pdf (vector), 720 x 360 CSS px.
 -->
 <style>
   @page { size: 720px 360px; margin: 0; }
@@ -37,7 +37,7 @@
   .val { font-size: 15px; font-weight: 600; padding-left: 10px; white-space: nowrap; }
   .val b { font-weight: 700; }
   .val small { font-weight: 400; color: var(--muted); font-size: 13px; }
-  .legend { display: grid; grid-template-columns: repeat(2, auto); justify-content: space-between; column-gap: 12px; font-size: 13px; line-height: 1.25; }
+  .legend { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 12px; font-size: 13px; line-height: 1.25; }
   .legend div { display: flex; gap: 6px; align-items: flex-start; }
   .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; margin-top: 2px; }
   .legend b { display: block; }
@@ -47,30 +47,38 @@
 </head>
 <body>
   <div class="head">
-    <div class="hero">66 %</div>
-    <div class="claim">less current, measured
-      <span>One 18650 battery: <b>4½ days → 2 weeks</b></span></div>
+    <div class="hero">71 %</div>
+    <div class="claim">less current than the original
+      <span>One 18650 battery: <b>4 days → 2 weeks</b></span></div>
   </div>
 
-  <div class="rows" role="img" aria-label="Current while waiting, measured: demo 17.2 mA, real-product build 5.8 mA">
+  <div class="rows" role="img" aria-label="Current while waiting: original about 19.7 mA (estimate), demo 17.2 mA and real product 5.8 mA (measured)">
+    <div class="lab">Original<small>26 Nov · no sleep</small></div>
+    <div class="bar"><div class="track">
+      <div class="seg" style="width:97px;background:var(--kept)"></div>
+      <div class="seg" style="width:191px;background:var(--radio)"></div>
+      <div class="seg" style="width:42px;background:var(--mcu)"></div>
+    </div><div class="val">≈ 19.7 mA <small>estimate</small></div></div>
+
     <div class="lab">Demo<small>Class C · idle sleep</small></div>
     <div class="bar"><div class="track">
-      <div class="seg" style="width:111px;background:var(--kept)"></div>
-      <div class="seg" style="width:219px;background:var(--radio)"></div>
-    </div><div class="val">17.2 mA</div></div>
+      <div class="seg" style="width:97px;background:var(--kept)"></div>
+      <div class="seg" style="width:191px;background:var(--radio)"></div>
+    </div><div class="val">17.2 mA <small>−13 %</small></div></div>
 
     <div class="lab">Real product<small>Class A · deep sleep</small></div>
     <div class="bar"><div class="track">
-      <div class="seg" style="width:111px;background:var(--kept)"></div>
-    </div><div class="val">5.8 mA <small>−66 %</small></div></div>
+      <div class="seg" style="width:97px;background:var(--kept)"></div>
+    </div><div class="val">5.8 mA <small>−71 %</small></div></div>
   </div>
 
   <div class="legend">
-    <div><i class="sw" style="background:var(--radio)"></i><p><b>Saved by Class A + deep sleep: 11.4 mA</b><span>Radio asleep between check-ins, CPU in deep sleep</span></p></div>
-    <div><i class="sw" style="background:var(--kept)"></i><p><b>Still drawn in both: 5.8 mA</b><span>Power LED, light sensors, regulator, radio module</span></p></div>
+    <div><i class="sw" style="background:var(--mcu)"></i><p><b>Idle sleep saves ≈ 2.5 mA</b><span>Original → demo (estimate)</span></p></div>
+    <div><i class="sw" style="background:var(--radio)"></i><p><b>Class A + deep sleep: 11.4 mA</b><span>Radio + CPU asleep between check-ins</span></p></div>
+    <div><i class="sw" style="background:var(--kept)"></i><p><b>Still drawn: 5.8 mA</b><span>Power LED, sensors, regulator, radio</span></p></div>
   </div>
 
-  <div class="foot">Multimeter, 2 Dec, same board, power LED on in both. Class C allows only idle sleep: a command can arrive at any moment.
-    Class A allows deep sleep, but app commands wait up to 5 minutes; the buttons on the blind stay instant.</div>
+  <div class="foot">Demo and real product: measured with a multimeter, 2 Dec, same board, power LED on. Original: estimate (the demo plus a CPU that never sleeps).
+    Class C allows only idle sleep; Class A allows deep sleep, but app commands wait up to 5 minutes.</div>
 </body>
 </html>
