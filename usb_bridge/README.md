@@ -7,7 +7,7 @@ USB link:  app ─/api─▶ backend ─MQTT─▶ mosquitto ◀─wss://<DOMAIN
 TTN link:  app ─/api─▶ backend ─MQTT─▶ TTN eu1 ─▶ gateway ─LoRa─▶ RN2483 ─▶ Pro Mini
 ```
 
-`mqtt_usb_bridge.py` runs on the PC the board is plugged into. It stands in for TTN on the USB link, follows the switch (tells the board `LINK U` or `LINK L`, which the board saves in EEPROM), and reports `online`/`offline` so `/debug` can show "Blind connected to the PC". On the TTN link it only powers the board and prints its log. It reopens the COM port by itself if the USB adapter drops out.
+`mqtt_usb_bridge.py` runs on the PC the board is plugged into. It stands in for TTN on the USB link, follows the switch (tells the board `LINK U` or `LINK L`, which the board saves in EEPROM, and resends it every 3 s, up to 5 times, until the board answers `#R link usb|lora`: a command that arrives while the board is still starting after being plugged in, or during radio traffic, gets lost), and reports `online`/`offline` so `/debug` can show "Blind connected to the PC". On the TTN link it only powers the board and prints its log. It reopens the COM port by itself if the USB adapter drops out.
 
 ## Enable USB debugging on Docker / hosted server
 

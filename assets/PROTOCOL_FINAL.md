@@ -118,7 +118,7 @@ Work out what to send when the command's turn comes, not when the REST call arri
 6. **Send via MQTT `down/replace`, never `push`.** Only one command is ever in flight, and a resend replaces the copy that is still queued. If a command gets no reply, clear the queue so it can't arrive later by surprise.
 
 ## Device rules
-- **Every 5 min (tick):** average the light, then in automatic mode:
+- **Every 5 min (tick):** average the light, then in automatic mode (on the USB test link every 5 s instead, since firmware v4.1d, so tests don't wait):
   - **By sun:** open when outdoor > thrOpen (after it has been dark), close when outdoor < thrClose.
   - **Day + keep indoor light:** aim for target ± 5 %. Inside that range nothing moves. Outside it, move by the error (10 % too dark → open by 10 % of the travel), at most 25 % per tick, then measure again at the next tick. At the end of the travel it stays put.
   - **Day without keep-light:** fully open. **Night:** fully closed.
