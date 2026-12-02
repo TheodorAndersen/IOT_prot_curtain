@@ -2,20 +2,21 @@
 
 26 Nov 2026, measured 2 Dec. **The two waiting currents in "Result" are measured with a multimeter.** Everything else in this file is an estimate by Claude from the firmware, schematic Rev B and typical datasheet values (plus the CPU's 4.5 % awake time, measured in firmware). AI use: declare it in the report.
 
-## Result (2 Dec, measured): the real-product build draws 66 % less than the demo
+## Result (2 Dec): 71 % less current than the original (demo and real product measured)
 
-![Measured current while waiting: demo 17.2 mA, real-product build 5.8 mA](power_savings.png)
+![Current while waiting: original ≈ 19.7 mA (estimate), demo 17.2 mA and real-product build 5.8 mA (measured)](power_savings.png)
 
 Multimeter in series, 2 Dec afternoon, by Hákon. Same breadboard prototype, motor still, **power LED on in both**.
 
 | Waiting, nothing moving | Firmware | Measured | Estimate before measuring |
 |---|---|---|---|
-| **Demo: Class C + idle sleep** (radio always listening, CPU in idle sleep) | v4.1f demo build | **17.2 mA** | 17.2 mA (2.06 Wh/day at 5 V) |
-| **Real product: Class A + deep sleep** (radio asleep between 5-min check-ins, CPU in deep sleep) | v4.1f real-product build (`CLASS_A_BUILD`) | **5.8 mA (−66 %)** | 1.8 mA |
+| **Original: no sleep** (26 Nov: radio always listening, CPU awake all the time) | v4.1b | not measured: **≈ 19.7 mA** = the measured demo + 2.5 mA (CPU awake ≈ 3.5 mA instead of idle sleep ≈ 1 mA) | 19.7 mA (2.36 Wh/day at 5 V) |
+| **Demo: Class C + idle sleep** (radio always listening, CPU in idle sleep) | v4.1f demo build | **17.2 mA** (−13 % vs the original) | 17.2 mA (2.06 Wh/day at 5 V) |
+| **Real product: Class A + deep sleep** (radio asleep between 5-min check-ins, CPU in deep sleep) | v4.1f real-product build (`CLASS_A_BUILD`) | **5.8 mA** (−66 % vs the demo, **−71 % vs the original**) | 1.8 mA |
 | Earlier test: Class A + idle sleep (radio asleep, CPU in idle sleep) | v4.1e Class A test build | 5.8 mA | 2.8 mA |
 
-- **Saved: 11.4 mA = 66 %.** That is the radio sleeping between check-ins (Class A) and the CPU in deep sleep, together.
-- **Battery** (one 18650, ≈ 9.5 Wh usable, at the 5 V input): demo 17.2 mA = 2.06 Wh/day = **4.6 days**; real-product build 5.8 mA = 0.70 Wh/day = **13.6 days ≈ 2 weeks**.
+- **Saved:** idle sleep ≈ 2.5 mA (original → demo, estimate); Class A + deep sleep **11.4 mA** (demo → real product, measured: the radio sleeping between check-ins and the CPU in deep sleep, together). In total ≈ 13.9 mA = **71 %** of the original.
+- **Battery** (one 18650, ≈ 9.5 Wh usable, at the 5 V input): original ≈ 19.7 mA = 2.36 Wh/day = **4.0 days**; demo 17.2 mA = 2.06 Wh/day = **4.6 days**; real-product build 5.8 mA = 0.70 Wh/day = **13.6 days ≈ 2 weeks**.
 - **The demo matched the estimate exactly.** The real-product build is **4 mA above its 1.8 mA estimate, not explained yet.** Likely causes:
   1. The radio not fully asleep. An awake, idle RN2483 draws ≈ 2.8 mA (datasheet).
   2. The CPU not in deep sleep at that moment (idle sleep ≈ 1 mA). The idle-sleep test build read the same 5.8 mA, which points this way. The firmware's proof, the line `# deep sleep: N wake-ups since the radio slept` at each 5-min check-in (≈ 37 expected), was **not read** before the demo build went back on.
@@ -29,7 +30,7 @@ Multimeter in series, 2 Dec afternoon, by Hákon. Same breadboard prototype, mot
 **Decision (user, 27 Nov, confirmed 2 Dec):** the demo runs **Class C**, because instant app control is part of it. The report and the poster describe the **real product as Class A**. It will not be built as a product. The real-product *build* of the firmware exists only to measure it.
 
 ## Estimates (26 Nov – 2 Dec, before measuring)
-Kept for the report's method section. **The measurement above shows the model misses ≈ 4 mA in the Class A build, so the "real product" column is a target, not a result.** The poster shows only the measured numbers (since 2 Dec evening).
+Kept for the report's method section. **The measurement above shows the model misses ≈ 4 mA in the Class A build, so the "real product" column is a target, not a result.** The poster (since 2 Dec evening) shows the measured demo and real product, and the original as an estimate built on the measured demo.
 
 | | Version 1 (26 Nov) | Demo now (Class C, firmware v4.1c+) | Real product (Class A) |
 |---|---|---|---|
@@ -53,7 +54,7 @@ Already in the firmware (v4.1c, 27 Nov, `powerSetup()` and `idle()`): idle sleep
 
 The three further changes below (sensors switched, low-standby regulator, faster motor) would take the real product from 3.6 to about 7 months.
 
-Files: `power_savings.png` (3240 × 1620 px; since 2 Dec evening it shows the **measured** result, same as the Figma poster), `power_savings.pdf` (vector), source `power_savings.html` (rendered with Edge headless `--screenshot` / `--print-to-pdf`).
+Files: `power_savings.png` (3240 × 1620 px; since 2 Dec evening it shows original (estimate), demo and real product (measured) in mA, same as the Figma poster), `power_savings.pdf` (vector), source `power_savings.html` (rendered with Edge headless `--screenshot` / `--print-to-pdf`).
 
 > **Also found 27 Nov:** a short between the 5 V and 3.3 V rails on the breadboard. It is the likely cause of the radio reboots and USB-adapter crashes on 26 Nov. With the short in place, firmware v4.1c rebooted every 7–15 s; without it, it ran cleanly. The firmware prints the reset cause at boot (`# Reset: … brown-out` means the supply dipped).
 
