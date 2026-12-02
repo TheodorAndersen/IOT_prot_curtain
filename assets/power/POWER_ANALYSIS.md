@@ -11,7 +11,7 @@
 | | Version 1 (26 Nov) | Demo now (Class C, firmware v4.1c+) | Real product (Class A) |
 |---|---|---|---|
 | Radio | 14 mA, always listening | 14 mA, always listening | 0.04 mA average (sleeps, 5-min check-ins) |
-| Microcontroller | 3.5 mA, never sleeps | ≈ 1 mA, Idle sleep (awake 4.5 %) | 0.01 mA, power-down sleep |
+| Microcontroller | 3.5 mA, no sleep | ≈ 1 mA, **idle sleep** (awake 4.5 %) | 0.01 mA, **deep sleep** (power-down) |
 | Power LED | 1.5 mA | 1.5 mA (still on the board) | 0 (not on its own PCB) |
 | Motor + sensors + regulator | 0.08 Wh/day | 0.08 Wh/day | 0.08 Wh/day |
 | **Energy a day** | **2.36 Wh** | **2.06 Wh (−13 %)** | **0.086 Wh (−96 %)** |
@@ -19,10 +19,14 @@
 
 What each change saves, as a share of version 1's energy (the same in any order):
 - **Radio, Class C → A: −71 %.** Cost: app commands arrive within 5 min instead of ~1 s. The buttons stay instant.
-- **Sleep mode: −18 %.** Idle sleep has been in the firmware since v4.1c and gives −13 % now. The other 5 % needs power-down sleep, which only works in Class A (in Class C, waking up loses the start of a downlink).
+- **Microcontroller, no sleep → deep sleep: −18 %.** There are two kinds of sleep:
+  - **Idle sleep** (demo, Class C): only the CPU stops. The clock, timers and serial port keep running, so it wakes instantly. ≈ 1 mA. In the firmware since v4.1c: −13 % now.
+  - **Deep sleep** (real product, Class A): power-down, almost everything off, woken by a timer or a button. ≈ 0.01 mA, but waking takes a few ms. The other 5 %.
+  - **Why the demo can't deep sleep:** in Class C a command can arrive at any moment, and the radio passes it straight to the serial port. Waking from deep sleep would lose its first bytes. In Class A the radio only listens right after our own uplink, so the microcontroller knows when to be awake and can deep sleep the rest of the time. **Deep sleep needs Class A.**
+  - In the graphic, the real product's radio (0.005 Wh/day) and microcontroller (0.001 Wh/day) are under one pixel wide; what's left is the motor and sensors.
 - **No power LED: −8 %.** Software can't do this: the LED is wired straight to the supply. The real product's own PCB leaves it out. On the demo board it is **still on** (the green LED that stays lit, photo 2 Dec; the D13 LED is held off by the firmware). Desoldering it would take the demo to 1.88 Wh (−20 %).
 
-Already in the firmware (v4.1c, 27 Nov, `powerSetup()` and `idle()`): Idle sleep at the end of every loop pass, SPI/I²C/Timer1/Timer2/analog comparator off, ADC on only while reading, digital input buffers on A0/A1 off, D13 LED held off, motor coils off after every move.
+Already in the firmware (v4.1c, 27 Nov, `powerSetup()` and `idle()`): idle sleep at the end of every loop pass, SPI/I²C/Timer1/Timer2/analog comparator off, ADC on only while reading, digital input buffers on A0/A1 off, D13 LED held off, motor coils off after every move.
 
 The three further changes below (sensors switched, low-standby regulator, faster motor) would take the real product from 3.6 to about 7 months.
 
@@ -69,7 +73,7 @@ Battery = one 18650 Li-ion cell, ≈ 9.5 Wh usable after conversion losses.
 |---|---|---|---|---|
 | – | Today | | | **4 days** |
 | 1 | Radio sleeps between check-ins | 14 mA → 0.04 mA | 71 % | 14 days (+10) |
-| 2 | Microcontroller sleeps | 3.5 mA → 0.01 mA | 18 % | 36 days (+22) |
+| 2 | Microcontroller deep sleep | 3.5 mA → 0.01 mA | 18 % | 36 days (+22) |
 | 3 | Power LED removed | 1.5 mA → 0 | 8 % | 110 days (+74) |
 | 4 | Light sensors on only while read | ~0.3 mA (day) → ~0 | < 1 % | 140 days (+30) |
 | 5 | Low-standby regulator | 0.1 mA → 0.002 mA | 0.5 % | 169 days (+29) |
@@ -88,12 +92,12 @@ Energy per day: 2.36 Wh → 0.68 → 0.27 → 0.086 → 0.068 → 0.056 → **0.
   - The app should say "arrives within 5 minutes".
 - **When:** describe it in the report. Keep Class C for the demo (the instant app is part of it).
 
-### 2. Let the microcontroller sleep
-- **How:** power-down mode with the watchdog timer (max 8 s). Wake on a pin change from the buttons (D3–D5) and the radio's serial line (D10). Switch off the ADC and the brown-out detector while asleep. Drop the `#L` debug line when deployed.
+### 2. Deep sleep for the microcontroller
+- **How:** deep sleep (power-down mode) with the watchdog timer (max 8 s). Wake on a pin change from the buttons (D3–D5) and the radio's serial line (D10). Switch off the ADC and the brown-out detector while asleep. Drop the `#L` debug line when deployed.
 - **Trade-off:**
   - It's a bigger firmware change.
   - `millis()` stops while asleep, so time has to be counted in watchdog wake-ups (about ±10 %). That's fine, because the backend owns the real clock.
-  - Deep sleep only works with Class A. In Class C, waking up loses the first byte of a downlink (`mac_rx …`), so only Idle mode (≈ 1 mA) is safe.
+  - Deep sleep only works with Class A. In Class C, waking up loses the first byte of a downlink (`mac_rx …`), so only idle sleep (≈ 1 mA) is safe.
 - **When:** after the demo.
 
 ### 3. Remove the power LED
@@ -169,7 +173,7 @@ How the Class C rows were worked out:
   - The six changes with their savings.
   - The radio-mode trade-off table.
   - The battery + solar supply.
-- **After that, if there's time:** microcontroller sleep, switched sensors, the regulator swap, the motor speed test, Class A.
+- **After that, if there's time:** microcontroller deep sleep, switched sensors, the regulator swap, the motor speed test, Class A.
 
 ## Assumptions
 - **RN2483:** ≈ 14 mA receiving, ≈ 40 mA sending at 14 dBm, ≈ 3 mA awake and idle, a few µA asleep. These are typical datasheet values. **Not verified:** the datasheet copies wouldn't open (SparkFun returned 403, Farnell timed out). Measure them.

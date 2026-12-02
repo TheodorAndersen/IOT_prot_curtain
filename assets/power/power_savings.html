@@ -52,7 +52,7 @@
   </div>
 
   <div class="rows" role="img" aria-label="Energy per day: version 1 2.36 Wh, demo now 2.06 Wh, real product 0.09 Wh">
-    <div class="lab">Version 1<small>26 Nov · nothing sleeps</small></div>
+    <div class="lab">Version 1<small>26 Nov · no sleep</small></div>
     <div class="bar"><div class="track">
       <div class="seg" style="width:11px;background:var(--kept)"></div>
       <div class="seg" style="width:25px;background:var(--led)"></div>
@@ -60,7 +60,7 @@
       <div class="seg" style="width:235px;background:var(--radio)"></div>
     </div><div class="val">2.36 Wh/day</div></div>
 
-    <div class="lab">Demo now<small>Class C · sleep mode on</small></div>
+    <div class="lab">Demo now<small>Class C · idle sleep</small></div>
     <div class="bar"><div class="track">
       <div class="seg" style="width:11px;background:var(--kept)"></div>
       <div class="seg" style="width:25px;background:var(--led)"></div>
@@ -71,17 +71,17 @@
     <div class="lab">Real product<small>Class A · deep sleep</small></div>
     <div class="bar"><div class="track">
       <div class="seg" style="width:12px;background:var(--kept)"></div>
-    </div><div class="val">0.09 Wh/day <small>−96 %</small></div></div>
+    </div><div class="val">0.09 Wh/day <small>−96 % · radio + microcontroller too small to see</small></div></div>
   </div>
 
   <div class="legend">
     <div><i class="sw" style="background:var(--radio)"></i><p><b>Radio</b><span>Class C → A: −71 %</span></p></div>
-    <div><i class="sw" style="background:var(--mcu)"></i><p><b>Microcontroller</b><span>Sleep mode: −18 %</span></p></div>
+    <div><i class="sw" style="background:var(--mcu)"></i><p><b>Microcontroller</b><span>Deep sleep: −18 %</span></p></div>
     <div><i class="sw" style="background:var(--led)"></i><p><b>Power LED</b><span>Left off the PCB: −8 %</span></p></div>
     <div><i class="sw" style="background:var(--kept)"></i><p><b>Motor + sensors</b><span>Kept: 3 %</span></p></div>
   </div>
 
-  <div class="foot">Class A trade-off: app commands arrive within 5 minutes instead of ~1 second; the buttons on the blind stay instant.
-    Estimates from datasheet values (5 V supply), not yet measured.</div>
+  <div class="foot">Class C allows only idle sleep, because a command can arrive at any moment. Class A allows deep sleep, but app commands
+    wait up to 5 minutes; the buttons on the blind stay instant. Estimates from datasheet values (5 V supply), not yet measured.</div>
 </body>
 </html>
