@@ -62,7 +62,7 @@ Zero DB/MQTT/FastAPI dependencies; wire framing is driven declaratively by [`bac
 
 4. **Runtime consumers:** [`compute_sync_commands()`](../backend/db.py#L128-L178) reads `consolidated_config_downlink` to emit a single consolidated Type 3 downlink (`v4`) or sequential commands (`v3`); [`prepare_dispatch_action()`](../backend/db.py#L1348-L1556) encodes bytes right before transmit; [`MockTransport`](../backend/transport.py#L416-L587) uses the same `ProtocolCodec` for offline simulation; and `/debug` and `/health` expose `version`, decoded flags, and command summaries straight from `ProtocolSpec`.
 
-### Why This Modular Architecture Sped Up Development
+### Development speed up from Modular Architecture
 
 - **Parallel work across layers:** FastAPI routes (`main.py`), Pydantic schemas (`models.py`), PostgreSQL intent tables (`db.py`), and the React frontend operate strictly on semantic domain fields (`position`, `mode`, `autoOpen`, `calibrate`), decoupling API and UI progress from ongoing byte-layout tuning.
 - **Low-friction protocol evolution (`v3` → `v4` → `v4.1`):** Adding consolidated Type 3 mode/day bits (`3–6`) and remote calibration (`opcode 5`, bit `7` `is_calibrating`) required editing [`protocol.json`](../backend/protocol.json) and localized codec/planner logic rather than rewriting HTTP endpoints, database queues, or MQTT transport code — while [`protocol.v3.json`](../backend/protocol.v3.json) remained testable side by side.
