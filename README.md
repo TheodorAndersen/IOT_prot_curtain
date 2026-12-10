@@ -8,7 +8,7 @@ Backend, REST API, LoRaWAN v4 codec, React SPA/PWA, and containerized deployment
 - **`backend` (`python:3.15-slim`)**: FastAPI + `asyncpg` + TTN MQTTS / `MockTransport` service driven declaratively by [`backend/protocol.json`](backend/protocol.json) (v4 default) or [`backend/protocol.v3.json`](backend/protocol.v3.json) (`PROTOCOL_VERSION=v3`). Exposes internal port `8000` only on `app_net` (zero host ports).
   - Specs & protocol: [`docs/`](docs/README.md) (include list, libraries & function reference), [`assets/PROTOCOL_FINAL.md`](assets/PROTOCOL_FINAL.md), [`assets/iot_curtain_motor_backend_specification.md`](assets/iot_curtain_motor_backend_specification.md), [`assets/iot_curtain_motor_frontend_specification.md`](assets/iot_curtain_motor_frontend_specification.md) (legacy docs are in [`assets/archived/`](assets/archived/)).
 - **`nginx` (`nginx:1.31.9-alpine`)**: Serves the built React SPA/PWA (`/` from [`FrontEnd/`](FrontEnd/)) and reverse-proxies REST calls (`/api/*` and `/health`) to `backend:8000` (pinned to `1.31.9` to avoid CVE-2026-123634). Bound strictly to `127.0.0.1:8080` locally, or `80`/`443` with TLS 1.2/1.3 in GCP production.
-- **`mosquitto` (`eclipse-mosquitto:2`)**: MQTT broker for the **USB link** of the app's USB/TTN switch (Debug page `/debug` → Connection). Zero host ports: the backend uses `mosquitto:1883`, and the USB bridge on the PC with the board plugged in ([`usb_bridge/`](usb_bridge/README.md)) comes in through nginx at `/mqtt` (WebSocket). No login by default (curtain topics only); set `USB_MQTT_PASSWORD` in `.env` to require one.
+- **`mosquitto` (`eclipse-mosquitto:2`)**: Opt-in MQTT broker (`COMPOSE_PROFILES=usb-debug`, `USB_MQTT_HOST=mosquitto`) for the **USB link** of the app's USB/TTN switch (Debug page `/debug` → Connection). Zero host ports: the backend uses `mosquitto:1883`, and the USB bridge on the PC with the board plugged in ([`usb_bridge/`](usb_bridge/README.md)) comes in through nginx at `/mqtt` (WebSocket). No login by default (curtain topics only); set `USB_MQTT_PASSWORD` in `.env` to require one.
 - **`certbot` (`certbot/certbot:latest`)**: Let's Encrypt issuance and automatic 12-hour certificate renewal in GCP production.
 
 ---
@@ -23,7 +23,8 @@ Bound strictly to `127.0.0.1` on host port `${NGINX_HTTP_PORT:-8080}` (default `
 | `http://127.0.0.1:8080/` | React Web App / PWA Control page (curtain drag/presets, staged Manual/Automatic mode, rules & inline sunrise/sunset thresholds, 24h downlink budget) |
 | `http://127.0.0.1:8080/login` | Login screen (`demo@example.com` / `curtain` by default, or `DEMO_USER_PASSWORD` from `.env`) |
 | `http://127.0.0.1:8080/settings` | Settings screen (outdoor sunlight thresholds, language, theme, command confirmation mode, backend URL override) |
-| `http://127.0.0.1:8080/debug` | Debug & Diagnostics page (transport/protocol state, 7-bit flags inspector, last command sent & queue, last uplink received, unified DL/UL wire log, Force State Sync) |
+| `http://127.0.0.1:8080/calibrate` | Guided 4-step blind calibration wizard driven by live `calibrationStep` uplinks |
+| `http://127.0.0.1:8080/debug` | Debug & Diagnostics page (transport/protocol state, 8-bit flags inspector, last command sent & queue, last uplink received, unified DL/UL wire log, Force State Sync) |
 | `http://127.0.0.1:8080/health` & `/api/health` | Health check JSON (`ok`, `transportConnected`, `protocolVersion`) |
 | `http://127.0.0.1:8080/api/docs` | Swagger UI interactive API docs (`/api/openapi.json` schema) |
 | `http://127.0.0.1:8080/api/*` | REST API proxied to `backend:8000` (`/api/login`, `/api/status`, `/api/position`, `/api/mode`, `/api/auto`, `/api/settings`, `/api/telemetry`, `/api/sync`, `/api/debug`, `/api/openapi.json`) |
@@ -114,7 +115,7 @@ From the repository root using the project virtual environment (`.venv`):
 
 ## 3. Using the Web App & REST API
 
-- **Web App / PWA (local Docker):** `http://127.0.0.1:8080/` (routes: `/`, `/settings`, `/debug`)
+- **Web App / PWA (local Docker):** `http://127.0.0.1:8080/` (routes: `/`, `/settings`, `/calibrate`, `/debug`)
 - **API Base URL (via Nginx):** `http://127.0.0.1:8080/api`
 - **Default seeded login:** `demo@example.com` / password `curtain` (MD5: `2805ba35a46fd703543fb61625cd9393`)
 

@@ -156,3 +156,17 @@ Zero DB/MQTT/FastAPI dependencies; wire framing is driven declaratively by [`bac
 | [`pin_host(host)`](../usb_bridge/mqtt_usb_bridge.py#L70-L103) | [L70–103](../usb_bridge/mqtt_usb_bridge.py#L70-L103) | DNS-over-HTTPS fallback (`dns.google` / `cloudflare-dns.com`) when a restrictive local DNS server returns `NXDOMAIN`; overrides `socket.getaddrinfo` only within the bridge process while preserving TLS hostname verification. |
 | [`find_port(preferred)`](../usb_bridge/mqtt_usb_bridge.py#L106-L112) | [L106–112](../usb_bridge/mqtt_usb_bridge.py#L106-L112) | Returns explicit `--port` or auto-detects the first Silicon Labs `CP210x` USB-UART adapter. |
 | [`main()`](../usb_bridge/mqtt_usb_bridge.py#L115-L315) | [L115–315](../usb_bridge/mqtt_usb_bridge.py#L115-L315) | Connects to MQTT/WSS broker with `curtain/bridge` Last Will (`offline`), opens COM port at `9600` baud, forwards `LINK U`/`LINK L` EEPROM switches, translates `UL <hex>` serial lines into TTN-shaped JSON uplinks, forwards `down/replace` payloads as `DL <hex>` lines, and auto-reconnects if USB unplugs. |
+
+---
+
+## 9. Automated Test Suite (`backend/tests/` & [`pyproject.toml`](../pyproject.toml))
+
+Configured with Pytest markers in [`pyproject.toml`](../pyproject.toml) (`-m "not docker"` runs fast offline tests; full suite also runs Docker-backed MQTT and E2E tests):
+
+| File | Scope & Behavior |
+| :--- | :--- |
+| [`backend/tests/conftest.py`](../backend/tests/conftest.py) | Adds `backend/` to `sys.path` so test modules import backend packages cleanly. |
+| [`backend/tests/test_protocol.py`](../backend/tests/test_protocol.py) | Pure codec tests verifying `v4` & `v3` `protocol.json` loading, struct packing/unpacking, bitfields, calibration command, and invalid-payload rejection. |
+| [`backend/tests/test_app.py`](../backend/tests/test_app.py) | Integration and behavioral tests for FastAPI REST endpoints, auth, `DeviceManager`, `plan_sync`, scheduler, `DualTransport`, and `/debug` using in-memory mocks. |
+| [`backend/tests/test_mqtt_local.py`](../backend/tests/test_mqtt_local.py) | Live integration test exercising `TTNMqttTransport` against a temporary Eclipse Mosquitto container (`@pytest.mark.docker`). |
+| [`backend/tests/test_docker_e2e.py`](../backend/tests/test_docker_e2e.py) | Full-stack Docker Compose E2E verification over Nginx (`postgres`, `backend`, `nginx`, plus security port/auth/GCP config checks; `@pytest.mark.docker`). |

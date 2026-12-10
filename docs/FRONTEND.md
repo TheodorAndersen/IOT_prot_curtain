@@ -86,7 +86,30 @@ main.tsx :: bootstrap() (hydrateNativeKeys -> render <App />)
 
 ---
 
-## 7. Build, Container & Deployment Scripts (`deploy/` & Docker)
+## 7. Styling, Configuration & Automated Test Suite
+
+### Styling & App Config
+
+| File | Purpose |
+| :--- | :--- |
+| [`FrontEnd/vite.config.ts`](../FrontEnd/vite.config.ts) | Vite build, Vitest `jsdom` config, `/api` & `/health` dev proxy, and `VitePWA` / Workbox service worker manifest (disabled when `CAPACITOR_BUILD=1`). |
+| [`FrontEnd/capacitor.config.ts`](../FrontEnd/capacitor.config.ts) | Native mobile Capacitor configuration (`appId: dk.dtu.group7.smartcurtain`, `androidScheme: https`, `adjustMarginsForEdgeToEdge: auto`). |
+| [`FrontEnd/src/styles/tokens.css`](../FrontEnd/src/styles/tokens.css) | Design tokens (light/dark color variables, spacing, typography, semantic `ok`/`warn`/`danger` and `dl`/`ul` wire tints). |
+| [`FrontEnd/src/styles/global.css`](../FrontEnd/src/styles/global.css) | Global responsive layout rules, blind animation styling, accessible touch targets, and mobile safe-area insets. |
+
+### Automated Test Suite (`FrontEnd/src/test/`)
+
+| File | Scope & Behavior |
+| :--- | :--- |
+| [`test/setup.ts`](../FrontEnd/src/test/setup.ts) | Registers `@testing-library/jest-dom/vitest` matchers and mocks `window.matchMedia` for `jsdom`. |
+| [`test/formatters.test.ts`](../FrontEnd/src/test/formatters.test.ts) | Unit tests for `% closed ↔ % open` conversion, hex/binary formatting, 8-bit flag decoding, and duration formatting. |
+| [`test/md5.test.ts`](../FrontEnd/src/test/md5.test.ts) | Verifies client-side RFC 1321 `md5()` digests match backend seeded password hashes. |
+| [`test/control.test.tsx`](../FrontEnd/src/test/control.test.tsx) | Component/integration tests for `HomePage` & `SettingsPage` state staging, confirm-before-send `SaveBar`, and API mutations. |
+| [`test/debug.test.tsx`](../FrontEnd/src/test/debug.test.tsx) | Component tests for `DebugPage`, wire log rendering, flags inspector, and opt-in USB/TTN link toggle visibility. |
+
+---
+
+## 8. Build, Container & Deployment Scripts (`deploy/` & Docker)
 
 See [`deploy/gcp/README.md`](../deploy/gcp/README.md) and [`deploy/android/README.md`](../deploy/android/README.md) for step-by-step usage guides.
 
@@ -98,3 +121,4 @@ See [`deploy/gcp/README.md`](../deploy/gcp/README.md) and [`deploy/android/READM
 | [`deploy/gcp/scripts/_load-env.ps1`](../deploy/gcp/scripts/_load-env.ps1) | Safe `.env` parser/updater and `gcloud` / base64 SSH wrappers: [`Import-DeployEnv`](../deploy/gcp/scripts/_load-env.ps1#L12-L40), [`Assert-EnvKeys`](../deploy/gcp/scripts/_load-env.ps1#L42-L56), [`Set-EnvKey`](../deploy/gcp/scripts/_load-env.ps1#L64-L96), [`Invoke-Gcloud`](../deploy/gcp/scripts/_load-env.ps1#L98-L115), [`Invoke-GcloudSshScript`](../deploy/gcp/scripts/_load-env.ps1#L117-L134), [`Invoke-GcloudValue`](../deploy/gcp/scripts/_load-env.ps1#L136-L159), [`Test-GcloudResource`](../deploy/gcp/scripts/_load-env.ps1#L161-L174), [`Resolve-StaticIp`](../deploy/gcp/scripts/_load-env.ps1#L176-L203). |
 | [`deploy/gcp/scripts/`](../deploy/gcp/README.md) | Modular GCP provisioning ([`01-static-ip.ps1`](../deploy/gcp/scripts/01-static-ip.ps1), [`02-firewall.ps1`](../deploy/gcp/scripts/02-firewall.ps1), [`03-vm.ps1`](../deploy/gcp/scripts/03-vm.ps1) + [`vm-bootstrap.sh`](../deploy/gcp/scripts/vm-bootstrap.sh), [`04-dns.ps1`](../deploy/gcp/scripts/04-dns.ps1)), deployment ([`06-deploy-app.ps1`](../deploy/gcp/scripts/06-deploy-app.ps1) + [`init-letsencrypt.sh`](../deploy/gcp/init-letsencrypt.sh)), verification ([`07-verify.ps1`](../deploy/gcp/scripts/07-verify.ps1)), and non-destructive teardown ([`99-teardown.ps1`](../deploy/gcp/scripts/99-teardown.ps1), preserves DNS zone & domain registration). |
 | [`deploy/nginx/default.http.conf`](../deploy/nginx/default.http.conf), [`default.https.conf.template`](../deploy/nginx/default.https.conf.template) | Nginx SPA/PWA routing + dynamic Docker DNS proxy (`resolver 127.0.0.11`) for `/health`, `/api/*`, and opt-in `/mqtt`. |
+| [`deploy/mosquitto/mosquitto.conf`](../deploy/mosquitto/mosquitto.conf), [`deploy/mosquitto/entrypoint.sh`](../deploy/mosquitto/entrypoint.sh) | Opt-in (`usb-debug` profile) Mosquitto MQTT + WebSocket broker config, dynamic password generation, and `v3/#` / `curtain/#` ACL enforcement. |

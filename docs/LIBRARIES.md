@@ -71,6 +71,7 @@ Python stdlib `urllib.request`, `socket`, and `ipaddress` provide the DNS-over-H
 | Package | Constraint | License | Role in Project | Source / Reference |
 | :--- | :--- | :--- | :--- | :--- |
 | **`typescript`** | `^5.7.3` | Apache-2.0 | Strict static type checking (`tsc --noEmit`) | <https://www.typescriptlang.org/> |
+| **`@types/react`**, **`@types/react-dom`** | `^19.0.10`, `^19.0.4` | MIT | TypeScript type definitions for React 19 DOM and JSX APIs | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | **`vite`** / **`@vitejs/plugin-react`** | `^6.1.0` / `^4.3.4` | MIT | Fast ESM dev server (`/api` proxy) and production bundle builder | <https://vite.dev/> |
 | **`vite-plugin-pwa`** | `^0.21.1` | MIT | Generates `manifest.webmanifest` + Workbox `sw.js` (`NetworkOnly` for `/api/*`; disabled in Capacitor APK builds) | <https://vite-pwa-org.netlify.app/> |
 | **`@capacitor/cli`** | `^7.2.0` | MIT | Scaffolds/syncs native Android project (`cap add` / `cap sync`) | <https://capacitorjs.com/docs/cli> |
