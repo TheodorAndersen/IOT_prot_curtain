@@ -1,12 +1,25 @@
-# IoT Automatic Curtain Motor — Quickstart & Operations Guide
+# IoT Smart Curtain — Prototype & Operations Guide
 
-Backend, REST API, LoRaWAN v4 codec, React SPA/PWA, and containerized deployment stack for the Smart Curtain Motor prototype.
+End-to-end LoRaWAN smart roller blind prototype featuring **Arduino Pro Mini + RN2483** firmware (`v4.1f`), a **FastAPI + PostgreSQL** backend driven declaratively by `protocol.json`, a **React SPA/PWA & Android Capacitor** app, an optional **USB serial bench bridge**, and containerized **Docker / GCP HTTPS** deployment.
+
+## Documentation, Specifications & Repository Map
+
+| Area | Entrypoint / File | Description |
+| :--- | :--- | :--- |
+| **Include List & Setup** | [`docs/README.md`](docs/README.md) | Complete prerequisites & setup checklist (hardware wiring, `.env`, firmware builds, Docker, tests) |
+| **Library Inventory** | [`docs/LIBRARIES.md`](docs/LIBRARIES.md) | Reference for all firmware, Python, React/Capacitor, Android SDK, and Docker dependencies |
+| **Firmware Docs** | [`docs/FIRMWARE.md`](docs/FIRMWARE.md) | [`smart_curtain.ino`](firmware/smart_curtain/smart_curtain.ino) (`v4.1f`: Class C demo + Class A deep-sleep builds) & [`ttn_payload_formatter.js`](assets/ttn_payload_formatter.js) |
+| **Backend Docs** | [`docs/BACKEND.md`](docs/BACKEND.md) | FastAPI modules, declarative `protocol.json` codec, PostgreSQL schema, sync planner, USB bridge, and `pytest` suite |
+| **Frontend Docs** | [`docs/FRONTEND.md`](docs/FRONTEND.md) | React 19 / TypeScript / Capacitor architecture, hooks, components, Vitest suite, and build scripts |
+| **Protocol Spec** | [`assets/PROTOCOL_FINAL.md`](assets/PROTOCOL_FINAL.md) | Authoritative LoRaWAN `v4.1` binary framing, flag bitfields, calibration opcode, and sync contract |
+| **System Specs** | [`iot_curtain_motor_backend_specification.md`](assets/iot_curtain_motor_backend_specification.md), [`iot_curtain_motor_frontend_specification.md`](assets/iot_curtain_motor_frontend_specification.md) | Authoritative backend & frontend specifications (legacy drafts archived under [`assets/archived/`](assets/archived/)) |
+| **Power Analysis** | [`assets/power/POWER_ANALYSIS.md`](assets/power/POWER_ANALYSIS.md) | Power measurements and battery-life analysis (Class C demo vs. Class A deep-sleep build) |
+| **Deployment & Bridge** | [`deploy/gcp/README.md`](deploy/gcp/README.md), [`deploy/android/README.md`](deploy/android/README.md), [`usb_bridge/README.md`](usb_bridge/README.md) | Scripted GCP HTTPS stack, Android PWA / Dockerized APK build, and optional PC USB-to-MQTT bench bridge |
 
 ## Architecture & Container Versions
 
 - **`postgres` (`postgres:19-alpine`)**: PostgreSQL 19 on an isolated `internal: true` bridge network (`db_internal`) with **zero host ports** (never exposed to the host or internet) and `scram-sha-256` password authentication enforced on all connection types.
 - **`backend` (`python:3.15-slim`)**: FastAPI + `asyncpg` + TTN MQTTS / `MockTransport` service driven declaratively by [`backend/protocol.json`](backend/protocol.json) (v4 default) or [`backend/protocol.v3.json`](backend/protocol.v3.json) (`PROTOCOL_VERSION=v3`). Exposes internal port `8000` only on `app_net` (zero host ports).
-  - Specs & protocol: [`docs/`](docs/README.md) (include list, libraries & function reference), [`assets/PROTOCOL_FINAL.md`](assets/PROTOCOL_FINAL.md), [`assets/iot_curtain_motor_backend_specification.md`](assets/iot_curtain_motor_backend_specification.md), [`assets/iot_curtain_motor_frontend_specification.md`](assets/iot_curtain_motor_frontend_specification.md) (legacy docs are in [`assets/archived/`](assets/archived/)).
 - **`nginx` (`nginx:1.31.9-alpine`)**: Serves the built React SPA/PWA (`/` from [`FrontEnd/`](FrontEnd/)) and reverse-proxies REST calls (`/api/*` and `/health`) to `backend:8000` (pinned to `1.31.9` to avoid CVE-2026-123634). Bound strictly to `127.0.0.1:8080` locally, or `80`/`443` with TLS 1.2/1.3 in GCP production.
 - **`mosquitto` (`eclipse-mosquitto:2`)**: Opt-in MQTT broker (`COMPOSE_PROFILES=usb-debug`, `USB_MQTT_HOST=mosquitto`) for the **USB link** of the app's USB/TTN switch (Debug page `/debug` → Connection). Zero host ports: the backend uses `mosquitto:1883`, and the USB bridge on the PC with the board plugged in ([`usb_bridge/`](usb_bridge/README.md)) comes in through nginx at `/mqtt` (WebSocket). No login by default (curtain topics only); set `USB_MQTT_PASSWORD` in `.env` to require one.
 - **`certbot` (`certbot/certbot:latest`)**: Let's Encrypt issuance and automatic 12-hour certificate renewal in GCP production.
@@ -27,7 +40,7 @@ Bound strictly to `127.0.0.1` on host port `${NGINX_HTTP_PORT:-8080}` (default `
 | `http://127.0.0.1:8080/debug` | Debug & Diagnostics page (transport/protocol state, 8-bit flags inspector, last command sent & queue, last uplink received, unified DL/UL wire log, Force State Sync) |
 | `http://127.0.0.1:8080/health` & `/api/health` | Health check JSON (`ok`, `transportConnected`, `protocolVersion`) |
 | `http://127.0.0.1:8080/api/docs` | Swagger UI interactive API docs (`/api/openapi.json` schema) |
-| `http://127.0.0.1:8080/api/*` | REST API proxied to `backend:8000` (`/api/login`, `/api/status`, `/api/position`, `/api/mode`, `/api/auto`, `/api/settings`, `/api/telemetry`, `/api/sync`, `/api/debug`, `/api/openapi.json`) |
+| `http://127.0.0.1:8080/api/*` | REST API proxied to `backend:8000` (`/api/login`, `/api/status`, `/api/position`, `/api/mode`, `/api/auto`, `/api/settings`, `/api/calibrate`, `/api/link`, `/api/telemetry`, `/api/sync`, `/api/debug`, `/api/openapi.json`) |
 
 ### Internal Docker-Only & Outbound Addresses (Zero Host Ports)
 
@@ -111,6 +124,12 @@ From the repository root using the project virtual environment (`.venv`):
 
 *(Ensure Docker Desktop is running before executing `test_mqtt_local.py` or `test_docker_e2e.py`.)*
 
+Frontend type-check, Vitest suite, and production build (either locally in `FrontEnd/` or via Docker):
+
+```powershell
+docker run --rm -v ${PWD}/FrontEnd:/app -w /app node:22-alpine sh -c "npm install && npx tsc --noEmit && npm test && npm run build"
+```
+
 ---
 
 ## 3. Using the Web App & REST API
@@ -167,7 +186,7 @@ Invoke-RestMethod "http://127.0.0.1:8080/api/debug?limit=20" -Headers $headers
 
 - **React Web, PWA & Mobile App ([`FrontEnd/`](FrontEnd/)):** Implements [`assets/iot_curtain_motor_frontend_specification.md`](assets/iot_curtain_motor_frontend_specification.md) using React 19, TypeScript, Vite 6, TanStack Query, `vite-plugin-pwa`, and Capacitor (`FrontEnd/capacitor.config.ts`). Built automatically into the `nginx` container by [`FrontEnd/Dockerfile`](FrontEnd/Dockerfile).
   - **Local frontend dev:** In [`FrontEnd/`](FrontEnd/), run `npm install`, `npm run dev` (proxies `/api` and `/health` to `http://127.0.0.1:8000`), `npm test`, and `npm run build`.
-  - **Native mobile (Capacitor):** Set `VITE_API_BASE_URL=https://<your-domain>/api` when building, then run `npx cap add ios` / `npx cap add android` and `npx cap sync` from [`FrontEnd/`](FrontEnd/).
+  - **Native mobile (Capacitor):** Set `VITE_API_BASE_URL=https://<your-domain>/api` in `.env` and run [`.\deploy\android\build-apk.ps1`](deploy/android/build-apk.ps1) (Dockerized JDK 21 + Android SDK 35 APK build), or follow [`deploy/android/README.md`](deploy/android/README.md) for PWA install instructions and manual `npx cap sync`.
 - **Calibration from the app (protocol v4.1):** Settings → Blind → Calibrate, or the banner on Home while the blind is uncalibrated. The app sends `[id] 05 01` (`POST /api/calibrate`) and then follows the steps on the blind's buttons: Down…Stop = bottom, Up…Stop = top. `/api/status` has `calibrating` and `calibrationStep` (`sending`, `bottom`, `top`).
 - **USB/TTN switch:** Debug page (`/debug`) → Connection (`PUT /api/link`, `/api/status` has `link` and `usbBridgeOnline`). USB = the board on a PC's USB port via [`usb_bridge/mqtt_usb_bridge.py`](usb_bridge/README.md), same FPort 1 bytes, no TTN downlink budget used. TTN = LoRaWAN, Class C. The USB link is opt-in on the server (`COMPOSE_PROFILES=usb-debug`, `USB_MQTT_HOST=mosquitto`).
 - **Firmware:** [`firmware/smart_curtain/`](firmware/smart_curtain/smart_curtain.ino) is v4.1f (protocol v4.1 + radio watchdog + idle sleep + 5 s decisions on the USB link; buttons Up D5 / Down D3 / Stop D4). The default build is the demo (Class C + idle sleep); `-DCLASS_A_BUILD=1` builds the real product (Class A + deep sleep), see [`docs/FIRMWARE.md`](docs/FIRMWARE.md). Copy `Credentials.example.h` to `Credentials.h` with the OTAA keys (private, gitignored). Serial test lines over USB: `BTN U|D|S`, `TICK`, `CAL`, `STATE`, `LINK U|L`.
@@ -176,4 +195,4 @@ Invoke-RestMethod "http://127.0.0.1:8080/api/debug?limit=20" -Headers $headers
 
 ## 5. GCP Production Deployment (HTTPS)
 
-See [`deploy/gcp/README.md`](deploy/gcp/README.md) for the complete GCP Compute Engine VM, firewall, Let's Encrypt (`init-letsencrypt.sh`), and `systemd` setup (`deploy/gcp/docker-compose.prod.yml`). Ensure `POSTGRES_PASSWORD`, `DOMAIN`, and `CERTBOT_EMAIL` are set in `.env` before running `./deploy/gcp/init-letsencrypt.sh`. The USB link needs nothing extra (optional: `USB_MQTT_PASSWORD` to require a login).
+See [`deploy/gcp/README.md`](deploy/gcp/README.md) for both the scripted Windows PowerShell workflow (`deploy/gcp/scripts/01..07`) and manual VM setup ([`deploy/gcp/docker-compose.prod.yml`](deploy/gcp/docker-compose.prod.yml), [`deploy/gcp/init-letsencrypt.sh`](deploy/gcp/init-letsencrypt.sh), `systemd`). Ensure `POSTGRES_PASSWORD`, `DOMAIN`, and `CERTBOT_EMAIL` are set in `.env` before deploying. The USB link needs nothing extra (optional: `USB_MQTT_PASSWORD` to require a login).
