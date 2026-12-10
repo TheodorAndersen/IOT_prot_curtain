@@ -1,13 +1,13 @@
-# IoT Smart Curtain — Technical Documentation & Setup ("Include List")
+# IoT Smart Curtain — Technical Documentation & Setup
 
-This directory contains the course appendix documentation covering everything required to build, run, verify, and maintain the **IoT Smart Curtain** system: prerequisites ("include list"), external library references, and program-block / function-level documentation for the firmware, backend, USB bridge, frontend, and deployment automation.
+This directory contains the course appendix documentation covering everything required to build, run, verify, and maintain the **IoT Smart Curtain** system: prerequisites, external library references, and program-block / function-level documentation for the firmware, backend, USB bridge, frontend, and deployment automation.
 
 ## Documentation Map
 
 | Document | Contents |
 | :--- | :--- |
 | [LIBRARIES.md](LIBRARIES.md) | Complete reference to all firmware, Python, TypeScript/React, Capacitor, Docker, and Android SDK libraries and versions |
-| [FIRMWARE.md](FIRMWARE.md) | Arduino Pro Mini + RN2483 firmware (`smart_curtain.ino` v4.1f, demo and real-product builds) blocks, EEPROM layout, radio state machine, every function, and TTN payload formatter |
+| [FIRMWARE.md](FIRMWARE.md) | Arduino Pro Mini + RN2483 firmware ([`smart_curtain.ino`](../firmware/smart_curtain/smart_curtain.ino) v4.1f, demo and real-product builds) blocks, EEPROM layout, radio state machine, every function, and TTN payload formatter |
 | [BACKEND.md](BACKEND.md) | FastAPI backend modules (`config`, `models`, `protocol`, `db`, `device_manager`, `transport`, `main`), PostgreSQL schema, sync planner, and USB bridge |
 | [FRONTEND.md](FRONTEND.md) | React + Capacitor codebase architecture, routes, hooks, UI components, utilities, i18n, and Android/GCP build scripts |
 | [../assets/PROTOCOL_FINAL.md](../assets/PROTOCOL_FINAL.md) | Authoritative LoRaWAN `v4.1` binary byte protocol specification |
@@ -17,11 +17,11 @@ This directory contains the course appendix documentation covering everything re
 
 ---
 
-## "Include List" — Everything Required Before Running the Code
+## Everything Required Before Running the Code
 
 ### 1. Repository & Configuration File
 
-1. **Clone / obtain repository:** Root directory contains `firmware/`, `backend/`, `FrontEnd/`, `usb_bridge/`, `deploy/`, `assets/`, `docker-compose.yml`, and `.env.example`.
+1. **Clone / obtain repository:** Root directory contains `firmware/`, `backend/`, `FrontEnd/`, `usb_bridge/`, `deploy/`, `assets/`, [`docker-compose.yml`](../docker-compose.yml), and [`.env.example`](../.env.example).
 2. **Create `.env` in repository root** (copied from [`.env.example`](../.env.example); gitignored):
 
 | Variable | Required When | Purpose / Default |
@@ -33,7 +33,7 @@ This directory contains the course appendix documentation covering everything re
 | `TTN_REGION` | `TRANSPORT_MODE=ttn_mqtt` | TTN cluster region (default `eu1`) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL / Docker | Credentials (`curtain` / strong password / `curtain`); backend builds DSN automatically |
 | `DATABASE_URL` | Bare-metal without `POSTGRES_PASSWORD` | Full `postgresql://user:pass@host:port/db` DSN |
-| `PROTOCOL_VERSION` | Optional | `v4` (default; uses [`backend/protocol.json`](../backend/protocol.json)) or `v3` (`protocol.v3.json`) |
+| `PROTOCOL_VERSION` | Optional | `v4` (default; uses [`backend/protocol.json`](../backend/protocol.json)) or `v3` ([`protocol.v3.json`](../backend/protocol.v3.json)) |
 | `SCHEDULE_TIMEZONE` | Optional | IANA timezone for open/close schedules (default `Europe/Copenhagen`) |
 | `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | Auth seeding | Login email (`demo@example.com`) and plaintext password (hashed to MD5, then SHA-256 in DB; takes precedence over `DEMO_USER_PASSWORD_MD5`) |
 | `DEVICE_NAME`, `DEVICE_DEV_EUI` | Seeded device row | Human label and 16-hex DevEUI |
@@ -44,7 +44,7 @@ This directory contains the course appendix documentation covering everything re
 
 ---
 
-### 2. Hardware & Firmware Prerequisites (`firmware/smart_curtain/`)
+### 2. Hardware & Firmware Prerequisites ([`firmware/smart_curtain/`](../firmware/smart_curtain/smart_curtain.ino))
 
 **Physical Components & Wiring**
 
@@ -109,5 +109,5 @@ This directory contains the course appendix documentation covering everything re
 ### 5. Cloud Deployment (GCP) & Native Android APK Prerequisites
 
 - **GCP Deployment (`deploy/gcp/scripts/`):** Google Cloud SDK (`gcloud`) authenticated with billing enabled on the target GCP project and an existing Cloud DNS managed zone for your domain. Run [`01-static-ip.ps1`](../deploy/gcp/scripts/01-static-ip.ps1) → [`02-firewall.ps1`](../deploy/gcp/scripts/02-firewall.ps1) → [`03-vm.ps1`](../deploy/gcp/scripts/03-vm.ps1) → [`04-dns.ps1`](../deploy/gcp/scripts/04-dns.ps1) → [`06-deploy-app.ps1`](../deploy/gcp/scripts/06-deploy-app.ps1) → [`07-verify.ps1`](../deploy/gcp/scripts/07-verify.ps1) (see [`deploy/gcp/README.md`](../deploy/gcp/README.md)).
-- **Android APK (`deploy/android/`):** Docker Desktop running Linux containers. Executing `.\deploy\android\build-apk.ps1` compiles the TypeScript/Vite app, installs Android SDK 35 + JDK 21 inside Docker, generates icons, syncs Capacitor, and outputs `dist-mobile\SmartCurtain-debug.apk` (see [`deploy/android/README.md`](../deploy/android/README.md)).
-- **Optional USB Serial Bridge (`usb_bridge/`):** Python 3.10+, Silicon Labs CP210x USB-to-UART driver (closed Arduino Serial Monitor so COM port is free), `pip install -r usb_bridge/requirements.txt`, and `COMPOSE_PROFILES=usb-debug` + `USB_MQTT_HOST=mosquitto` + `USB_MQTT_PASSWORD` enabled on the backend (see [`usb_bridge/README.md`](../usb_bridge/README.md)).
+- **Android APK (`deploy/android/`):** Docker Desktop running Linux containers. Executing [`build-apk.ps1`](../deploy/android/build-apk.ps1) compiles the TypeScript/Vite app, installs Android SDK 35 + JDK 21 inside Docker, generates icons, syncs Capacitor, and outputs `dist-mobile\SmartCurtain-debug.apk` (see [`deploy/android/README.md`](../deploy/android/README.md)).
+- **Optional USB Serial Bridge (`usb_bridge/`):** Python 3.10+, Silicon Labs CP210x USB-to-UART driver (closed Arduino Serial Monitor so COM port is free), `pip install -r` [`usb_bridge/requirements.txt`](../usb_bridge/requirements.txt), and `COMPOSE_PROFILES=usb-debug` + `USB_MQTT_HOST=mosquitto` + `USB_MQTT_PASSWORD` enabled on the backend (see [`usb_bridge/README.md`](../usb_bridge/README.md)).

@@ -4,14 +4,14 @@ Complete inventory of external libraries, SDKs, runtimes, and container images u
 
 ---
 
-## 1. Embedded Firmware (`firmware/smart_curtain/smart_curtain.ino`)
+## 1. Embedded Firmware ([`firmware/smart_curtain/smart_curtain.ino`](../firmware/smart_curtain/smart_curtain.ino#L30-L34))
 
 All firmware dependencies come from the **Arduino AVR Boards** core toolchain (AVR-GCC + `avr-libc`); zero external third-party libraries are required.
 
 | Library / Component | Version / Target | License | Role in Project | Source / Reference |
 | :--- | :--- | :--- | :--- | :--- |
 | **Arduino AVR Core** | Arduino Pro Mini 3.3 V / 8 MHz | LGPL-2.1 | GPIO, `millis()`, `micros()`, `analogRead()`, `Serial` UART (`9600` baud) | <https://github.com/arduino/ArduinoCore-avr> |
-| **`EEPROM.h`** | AVR Core built-in | LGPL-2.1 | Non-volatile persistence of `Saved` config, calibration (`travel`, `pos`), `lastId`, and `link` (`EEPROM.get`/`EEPROM.put`) | <https://docs.arduino.cc/learn/built-in-libraries/eeprom/> |
+| **`EEPROM.h`** | AVR Core built-in | LGPL-2.1 | Non-volatile persistence of [`Saved`](../firmware/smart_curtain/smart_curtain.ino#L71-L75) config, calibration (`travel`, `pos`), `lastId`, and `link` (`EEPROM.get`/`EEPROM.put`) | <https://docs.arduino.cc/learn/built-in-libraries/eeprom/> |
 | **`SoftwareSerial.h`** | AVR Core built-in | LGPL-2.1 | Emulated `9600`-baud UART on pins `D10`/`D11` for RN2483 LoRaWAN module | <https://docs.arduino.cc/learn/built-in-libraries/software-serial/> |
 | **`avr/power.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | Disables unused clocks (`SPI`, `TWI`, `Timer1`, `Timer2`, `ADC` between reads) | <https://www.nongnu.org/avr-libc/user-manual/group__avr__power.html> |
 | **`avr/sleep.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | `SLEEP_MODE_IDLE` CPU sleep while motor & radio TX are idle (Timer0/UART interrupts remain active); `SLEEP_MODE_PWR_DOWN` deep sleep with the brown-out detector off in the real-product build (`CLASS_A_BUILD`) | <https://www.nongnu.org/avr-libc/user-manual/group__avr__sleep.html> |
@@ -20,7 +20,7 @@ All firmware dependencies come from the **Arduino AVR Boards** core toolchain (A
 
 ---
 
-## 2. Backend & Test Suite (`backend/requirements.txt`)
+## 2. Backend & Test Suite ([`backend/requirements.txt`](../backend/requirements.txt))
 
 | Package | Constraint | License | Role in Project | Source / Reference |
 | :--- | :--- | :--- | :--- | :--- |
@@ -39,18 +39,18 @@ Key **Python 3.12+/3.15 Standard Library** modules used: `asyncio`, `base64`, `d
 
 ---
 
-## 3. USB Serial Bridge (`usb_bridge/requirements.txt`)
+## 3. USB Serial Bridge ([`usb_bridge/requirements.txt`](../usb_bridge/requirements.txt))
 
 | Package | Constraint | License | Role in Project | Source / Reference |
 | :--- | :--- | :--- | :--- | :--- |
 | **`pyserial`** | `>=3.5` | BSD-3-Clause | Auto-detects CP210x COM port and exchanges `DL`/`UL` serial lines with Arduino Pro Mini | <https://pyserial.readthedocs.io/> |
 | **`paho-mqtt`** | `>=2.1` | EPL-2.0 / EDL-1.0 | Connects over MQTT/TCP or MQTT-over-WSS (`wss://<domain>/mqtt`) with `will_set` presence | <https://eclipse.dev/paho/files/paho.mqtt.python/html/> |
 
-Python stdlib `urllib.request`, `socket`, and `ipaddress` provide the DNS-over-HTTPS fallback (`dns.google`, `cloudflare-dns.com`) in `pin_host()`.
+Python stdlib `urllib.request`, `socket`, and `ipaddress` provide the DNS-over-HTTPS fallback (`dns.google`, `cloudflare-dns.com`) in [`pin_host()`](../usb_bridge/mqtt_usb_bridge.py#L70-L103).
 
 ---
 
-## 4. Frontend Web, PWA & Android (`FrontEnd/package.json`)
+## 4. Frontend Web, PWA & Android ([`FrontEnd/package.json`](../FrontEnd/package.json))
 
 ### Production Dependencies
 
@@ -64,7 +64,7 @@ Python stdlib `urllib.request`, `socket`, and `ipaddress` provide the DNS-over-H
 | **`@capacitor/android`** | `^7.2.0` | MIT | Android native project runtime (API 35 / Edge-to-Edge margin handling) | <https://capacitorjs.com/docs/android> |
 | **`@capacitor/haptics`** | `^7.0.1` | MIT | Native tactile haptic impact feedback on drags and actions | <https://capacitorjs.com/docs/apis/haptics> |
 | **`@capacitor/network`** | `^7.0.1` | MIT | Native network connectivity monitoring for offline banner | <https://capacitorjs.com/docs/apis/network> |
-| **`@capacitor/preferences`** | `^7.0.1` | MIT | Native Android SharedPreferences persistence mirrored into `storage` | <https://capacitorjs.com/docs/apis/preferences> |
+| **`@capacitor/preferences`** | `^7.0.1` | MIT | Native Android SharedPreferences persistence mirrored into [`storage`](../FrontEnd/src/utils/storage.ts#L6-L54) | <https://capacitorjs.com/docs/apis/preferences> |
 
 ### Build, Assets & Frontend Test Dependencies
 
@@ -80,14 +80,14 @@ Python stdlib `urllib.request`, `socket`, and `ipaddress` provide the DNS-over-H
 
 ---
 
-## 5. Container Images & Build Toolchains (`docker-compose.yml` & `Dockerfiles`)
+## 5. Container Images & Build Toolchains ([`docker-compose.yml`](../docker-compose.yml) & Dockerfiles)
 
 | Image / Tool | Tag / Version | Role in Stack | Source / Reference |
 | :--- | :--- | :--- | :--- |
 | **`postgres`** | `19-alpine` | Relational DB (`scram-sha-256`, `db_internal` isolated bridge, zero host ports) | <https://hub.docker.com/_/postgres> |
-| **`python`** | `3.15-slim` | FastAPI backend runtime image (`backend/Dockerfile`, non-root `appuser`) | <https://hub.docker.com/_/python> |
-| **`node`** | `22-alpine` | Multi-stage React/Vite frontend builder (`FrontEnd/Dockerfile`) | <https://hub.docker.com/_/node> |
+| **`python`** | `3.15-slim` | FastAPI backend runtime image ([`backend/Dockerfile`](../backend/Dockerfile), non-root `appuser`) | <https://hub.docker.com/_/python> |
+| **`node`** | `22-alpine` | Multi-stage React/Vite frontend builder ([`FrontEnd/Dockerfile`](../FrontEnd/Dockerfile)) | <https://hub.docker.com/_/node> |
 | **`nginx`** | `1.31.9-alpine` | Serves static SPA/PWA + reverse-proxies `/api/*`, `/health`, `/mqtt` with TLS 1.2/1.3 (pinned to mitigate CVE-2026-123634) | <https://hub.docker.com/_/nginx> |
-| **`certbot/certbot`** | `latest` | Automated Let's Encrypt HTTP-01 issuance and 12 h renewal (`deploy/gcp/`) | <https://hub.docker.com/r/certbot/certbot> |
+| **`certbot/certbot`** | `latest` | Automated Let's Encrypt HTTP-01 issuance and 12 h renewal ([`deploy/gcp/`](../deploy/gcp/)) | <https://hub.docker.com/r/certbot/certbot> |
 | **`eclipse-mosquitto`** | `2` | Opt-in MQTT/WebSocket broker (`usb-debug` profile) with ACL restriction to `v3/#` and `curtain/#` | <https://hub.docker.com/_/eclipse-mosquitto> |
 | **`eclipse-temurin`** + **Android SDK** | `21-jdk-jammy` + API `35` (`build-tools;35.0.0`) | Reproducible Gradle APK builder in [`FrontEnd/Dockerfile.android`](../FrontEnd/Dockerfile.android) | <https://adoptium.net/> & <https://developer.android.com/studio> |
