@@ -8,7 +8,7 @@ This directory contains the course appendix documentation covering everything re
 | :--- | :--- |
 | [LIBRARIES.md](LIBRARIES.md) | Complete reference to all firmware, Python, TypeScript/React, Capacitor, Docker, and Android SDK libraries and versions |
 | [FIRMWARE.md](FIRMWARE.md) | Arduino Pro Mini + RN2483 firmware ([`smart_curtain.ino`](../firmware/smart_curtain/smart_curtain.ino) v4.1f, demo and real-product builds) blocks, EEPROM layout, radio state machine, every function, and TTN payload formatter |
-| [BACKEND.md](BACKEND.md) | FastAPI backend modules (`config`, `models`, `protocol`, `db`, `device_manager`, `transport`, `main`), PostgreSQL schema, sync planner, and USB bridge |
+| [BACKEND.md](BACKEND.md) | FastAPI backend modules (`config`, `models`, `protocol` + `protocol.json`, `db`, `device_manager`, `transport`, `main`), PostgreSQL schema, sync planner, and USB bridge |
 | [FRONTEND.md](FRONTEND.md) | React + Capacitor codebase architecture, routes, hooks, UI components, utilities, i18n, and Android/GCP build scripts |
 | [../assets/PROTOCOL_FINAL.md](../assets/PROTOCOL_FINAL.md) | Authoritative LoRaWAN `v4.1` binary byte protocol specification |
 | [../assets/iot_curtain_motor_backend_specification.md](../assets/iot_curtain_motor_backend_specification.md) | Backend specification (REST API contract, PostgreSQL schema, sync planner, and handshake state machine) |

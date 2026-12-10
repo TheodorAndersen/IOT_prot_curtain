@@ -11,8 +11,8 @@ HTTP REST (/api/*) ──▶ main.py ──▶ DeviceManager (device_manager.py)
                                         │ enqueue / 30 ms coalesce / dispatch_once
                                         ▼
                                    db.py (PostgreSQL via asyncpg + plan_sync)
-                                        │
-LoRaTransport (transport.py) ◀──────────┘ Enqueue/Emit via ProtocolCodec (protocol.py)
+                                        │                        ▲
+LoRaTransport (transport.py) ◀──────────┴── ProtocolCodec (protocol.py) ◀── protocol.json / protocol.v3.json
   ├─ TTNMqttTransport  ──▶ TTN v3 MQTTS (port 8883 outbound TLS)
   ├─ DualTransport     ──▶ Internal Mosquitto (usb-debug) ◀─ WSS /mqtt ─ mqtt_usb_bridge.py
   └─ MockTransport     ──▶ In-memory LoRaWAN simulator (offline tests)
@@ -42,9 +42,34 @@ LoRaTransport (transport.py) ◀──────────┘ Enqueue/Emit v
 
 ---
 
-## 4. Declarative Binary Codec ([`backend/protocol.py`](../backend/protocol.py))
+## 4. Declarative Protocol & Binary Codec ([`backend/protocol.json`](../backend/protocol.json) & [`backend/protocol.py`](../backend/protocol.py))
 
-Zero DB/MQTT/FastAPI dependencies; driven entirely by [`backend/protocol.json`](../backend/protocol.json) (or [`backend/protocol.v3.json`](../backend/protocol.v3.json)).
+Zero DB/MQTT/FastAPI dependencies; wire framing is driven declaratively by [`backend/protocol.json`](../backend/protocol.json) (default `v4` / `v4.1`) or [`backend/protocol.v3.json`](../backend/protocol.v3.json) (`v3`).
+
+### How the Protocol Declaration Is Handled
+
+1. **Startup selection:** [`load_settings()`](../backend/config.py#L98-L271) ([L153–163](../backend/config.py#L153-L163)) resolves [`backend/protocol.json`](../backend/protocol.json) when `PROTOCOL_VERSION=v4` (default) or [`backend/protocol.v3.json`](../backend/protocol.v3.json) when `PROTOCOL_VERSION=v3`, with an optional `PROTOCOL_CONFIG_PATH` override.
+2. **Fail-fast compilation:** [`create_app()`](../backend/main.py#L61-L309) ([L71–73](../backend/main.py#L71-L73)) constructs [`ProtocolCodec.from_file()`](../backend/protocol.py#L300-L301), which runs [`load_protocol_spec()`](../backend/protocol.py#L136-L290) to check explicit `struct` endianness, field counts, distinct FPorts, and `0..7` bit positions, compiling `struct.Struct` objects once into a frozen [`ProtocolSpec`](../backend/protocol.py#L97-L105). Optional commands (such as `calibrate`) are gated via `_OPTIONAL_COMMANDS`, and `HANDSHAKE_TIMEOUT_SEC` can override `handshake.timeout_sec` via [`with_handshake_timeout()`](../backend/protocol.py#L303-L308).
+3. **Schema sections in [`backend/protocol.json`](../backend/protocol.json):**
+
+| Section | Lines | Declared Contract |
+| :--- | :--- | :--- |
+| `version`, `confirmed_downlinks`, `features` | [L2–7](../backend/protocol.json#L2-L7) | Protocol tag, unconfirmed downlinks flag, and feature switches (`consolidated_config_downlink`, `calibration_command`; in [`protocol.v3.json`](../backend/protocol.v3.json#L2-L6), consolidation is `false` and `calibrate` is omitted). |
+| `cmd_id`, `handshake` | [L8–16](../backend/protocol.json#L8-L16) | Wrapping sequence bounds (`1..255`), retry timer (`25 s`), max attempts (`2`), and daily downlink warning threshold (`10`). |
+| `state_uplink` | [L17–42](../backend/protocol.json#L17-L42) | FPort `1`, `>BBBB` wire layout (`last_cmd_id`, `reason`, `flags`, `position`), `uncalibrated_position: 255`, `reasons` `0..7`, and 8-bit `flag_bits` (including v4.1 bit `7` `is_calibrating`). |
+| `downlinks` | [L43–84](../backend/protocol.json#L43-L84) | FPort `1` commands (`set_position`, `set_mode`, `set_auto_settings`, `set_schedule`, `calibrate`) with per-opcode `struct_format`, enum tables, and Type 3 `cfg_bits` (`0..6`). |
+| `telemetry_uplink` | [L85–96](../backend/protocol.json#L85-L96) | Optional FPort `2` batch light telemetry (`>BB12H`, `enabled: false` in `v4.1`). |
+
+4. **Runtime consumers:** [`compute_sync_commands()`](../backend/db.py#L128-L178) reads `consolidated_config_downlink` to emit a single consolidated Type 3 downlink (`v4`) or sequential commands (`v3`); [`prepare_dispatch_action()`](../backend/db.py#L1348-L1556) encodes bytes right before transmit; [`MockTransport`](../backend/transport.py#L416-L587) uses the same `ProtocolCodec` for offline simulation; and `/debug` and `/health` expose `version`, decoded flags, and command summaries straight from `ProtocolSpec`.
+
+### Why This Modular Architecture Sped Up Development
+
+- **Parallel work across layers:** FastAPI routes (`main.py`), Pydantic schemas (`models.py`), PostgreSQL intent tables (`db.py`), and the React frontend operate strictly on semantic domain fields (`position`, `mode`, `autoOpen`, `calibrate`), decoupling API and UI progress from ongoing byte-layout tuning.
+- **Low-friction protocol evolution (`v3` → `v4` → `v4.1`):** Adding consolidated Type 3 mode/day bits (`3–6`) and remote calibration (`opcode 5`, bit `7` `is_calibrating`) required editing [`protocol.json`](../backend/protocol.json) and localized codec/planner logic rather than rewriting HTTP endpoints, database queues, or MQTT transport code — while [`protocol.v3.json`](../backend/protocol.v3.json) remained testable side by side.
+- **Fast hardware-free testing:** Because [`protocol.py`](../backend/protocol.py) has zero DB/MQTT/FastAPI dependencies and [`MockTransport`](../backend/transport.py#L416-L587) shares the same `ProtocolCodec`, codec round-trip tests ([`test_protocol.py`](../backend/tests/test_protocol.py)) and end-to-end API/sync tests run in milliseconds without burning TTN downlink quota or waiting on physical radio hardware.
+- **Single source of truth & fail-fast safety:** Startup validation catches malformed bitmasks or struct mismatches immediately, and `/debug` flag decoding and wire descriptions stay automatically synchronized with the active wire specification.
+
+### Codec Functions & Classes (`backend/protocol.py`)
 
 | Symbol | Role |
 | :--- | :--- |
