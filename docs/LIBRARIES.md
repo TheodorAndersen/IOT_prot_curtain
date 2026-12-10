@@ -14,7 +14,8 @@ All firmware dependencies come from the **Arduino AVR Boards** core toolchain (A
 | **`EEPROM.h`** | AVR Core built-in | LGPL-2.1 | Non-volatile persistence of `Saved` config, calibration (`travel`, `pos`), `lastId`, and `link` (`EEPROM.get`/`EEPROM.put`) | <https://docs.arduino.cc/learn/built-in-libraries/eeprom/> |
 | **`SoftwareSerial.h`** | AVR Core built-in | LGPL-2.1 | Emulated `9600`-baud UART on pins `D10`/`D11` for RN2483 LoRaWAN module | <https://docs.arduino.cc/learn/built-in-libraries/software-serial/> |
 | **`avr/power.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | Disables unused clocks (`SPI`, `TWI`, `Timer1`, `Timer2`, `ADC` between reads) | <https://www.nongnu.org/avr-libc/user-manual/group__avr__power.html> |
-| **`avr/sleep.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | `SLEEP_MODE_IDLE` CPU sleep while motor & radio TX are idle (Timer0/UART interrupts remain active) | <https://www.nongnu.org/avr-libc/user-manual/group__avr__sleep.html> |
+| **`avr/sleep.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | `SLEEP_MODE_IDLE` CPU sleep while motor & radio TX are idle (Timer0/UART interrupts remain active); `SLEEP_MODE_PWR_DOWN` deep sleep with the brown-out detector off in the real-product build (`CLASS_A_BUILD`) | <https://www.nongnu.org/avr-libc/user-manual/group__avr__sleep.html> |
+| **`avr/wdt.h`** (`avr-libc`) | AVR-GCC toolchain | BSD-3-Clause | Watchdog off at boot; in the real-product build the watchdog interrupt (no reset) wakes the CPU from deep sleep every 8 s | <https://www.nongnu.org/avr-libc/user-manual/group__avr__watchdog.html> |
 | **Microchip RN2483 Firmware** | `v1.0.5` | Proprietary (Microchip) | EU868 LoRaWAN 1.0.x Class A/C MAC + PHY (`mac`/`sys` AT command interface) | <https://www.microchip.com/en-us/product/RN2483> |
 
 ---

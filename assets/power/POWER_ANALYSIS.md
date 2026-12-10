@@ -4,7 +4,7 @@
 
 ## Result (2 Dec): 71 % less current than the original (demo and real product measured)
 
-![Current while waiting: original ≈ 19.7 mA (estimate), demo 17.2 mA and real-product build 5.8 mA (measured)](power_savings.png)
+![Current while waiting: original ≈ 19.7 mA (estimate), demo 17.2 mA and Class A build 5.8 mA (measured; the graphic still says "deep sleep", but its CPU was in idle sleep, see the correction below)](power_savings.png)
 
 Multimeter in series, 2 Dec afternoon, by Hákon. Same breadboard prototype, motor still, **power LED on in both**.
 
@@ -12,18 +12,21 @@ Multimeter in series, 2 Dec afternoon, by Hákon. Same breadboard prototype, mot
 |---|---|---|---|
 | **Original: no sleep** (26 Nov: radio always listening, CPU awake all the time) | v4.1b | not measured: **≈ 19.7 mA** = the measured demo + 2.5 mA (CPU awake ≈ 3.5 mA instead of idle sleep ≈ 1 mA) | 19.7 mA (2.36 Wh/day at 5 V) |
 | **Demo: Class C + idle sleep** (radio always listening, CPU in idle sleep) | v4.1f demo build | **17.2 mA** (−13 % vs the original) | 17.2 mA (2.06 Wh/day at 5 V) |
-| **Real product: Class A + deep sleep** (radio asleep between 5-min check-ins, CPU in deep sleep) | v4.1f real-product build (`CLASS_A_BUILD`) | **5.8 mA** (−66 % vs the demo, **−71 % vs the original**) | 1.8 mA |
-| Earlier test: Class A + idle sleep (radio asleep, CPU in idle sleep) | v4.1e Class A test build | 5.8 mA | 2.8 mA |
+| **Class A build** (radio asleep between 5-min check-ins, **CPU still in idle sleep**) | v4.1e Class A test build (`CLASS_A_BUILD`) | **5.8 mA** (−66 % vs the demo, **−71 % vs the original**) | 2.8 mA |
+| Real product: Class A + deep sleep | v4.1f real-product build | **never measured in a steady state** (see the correction below) | 1.8 mA |
 
-- **Saved:** idle sleep ≈ 2.5 mA (original → demo, estimate); Class A + deep sleep **11.4 mA** (demo → real product, measured: the radio sleeping between check-ins and the CPU in deep sleep, together). In total ≈ 13.9 mA = **71 %** of the original.
-- **Battery** (one 18650, ≈ 9.5 Wh usable, at the 5 V input): original ≈ 19.7 mA = 2.36 Wh/day = **4.0 days**; demo 17.2 mA = 2.06 Wh/day = **4.6 days**; real-product build 5.8 mA = 0.70 Wh/day = **13.6 days ≈ 2 weeks**.
-- **The demo matched the estimate exactly.** The real-product build is **4 mA above its 1.8 mA estimate, not explained yet.** Likely causes:
-  1. The radio not fully asleep. An awake, idle RN2483 draws ≈ 2.8 mA (datasheet).
-  2. The CPU not in deep sleep at that moment (idle sleep ≈ 1 mA). The idle-sleep test build read the same 5.8 mA, which points this way. The firmware's proof, the line `# deep sleep: N wake-ups since the radio slept` at each 5-min check-in (≈ 37 expected), was **not read** before the demo build went back on.
-  3. The light-sensor dividers, the regulator or the radio module board drawing more than assumed.
+> **Correction (9 Dec, from the 2 Dec session logs; the user remembered only two measurements):** the 5.8 mA was read at 14:28 on **v4.1e**, which had Class A but only idle sleep. Deep sleep (v4.1f) was added about an hour later. The "5.8 mA" given for v4.1f came 34 s after it was ready, while the log shows it had just browned out twice and was rejoining, so it is not a deep-sleep reading. Until 9 Dec this file, the poster and the notes called the 5.8 mA "Class A + deep sleep". The report (§7) now calls it the Class A build with idle sleep.
 
-  Radio idle 2.8 + CPU idle 1 + power LED 1.5 + sensors and regulator 0.25 ≈ 5.6 mA, close to 5.8, so 1 + 2 together would explain it.
+- **Saved (measured):** Class C → Class A **11.4 mA** (demo → Class A build, both in idle sleep). Plus idle sleep ≈ 2.5 mA (original → demo, estimate). In total ≈ 13.9 mA = **71 %** of the original. Deep sleep would save ≈ 1 mA more (estimate).
+- **Battery** (one 18650, ≈ 9.5 Wh usable, at the 5 V input): original ≈ 19.7 mA = 2.36 Wh/day = **4.0 days**; demo 17.2 mA = 2.06 Wh/day = **4.6 days**; Class A build 5.8 mA = 0.70 Wh/day = **13.6 days ≈ 2 weeks**. The report's real product (Class A + deep sleep, dips fixed, assumed at its estimate) 1.8 mA: 28 days on a realistic day; on its own PCB 0.08 mA, 71 days.
+- **The demo matched the estimate exactly.** The Class A build is **3 mA above its 2.8 mA estimate, not explained yet.** The LED, sensors and regulator are the same as in the demo, so it most likely lies in the radio:
+  1. The radio not asleep. An awake, idle RN2483 draws ≈ 2.8 mA (datasheet), which fits the 3 mA gap. The firmware prints `#R asleep` as soon as it sends `sys sleep` (the RN2483 only answers when it wakes), so the log can't prove the radio slept; its wake-up was never seen on 2 Dec.
+  2. The board resetting from brown-outs around the reading (meter in series), so the radio was awake while rejoining.
+  3. The light-sensor dividers, the regulator or the radio module board drawing more than assumed (a few tenths of a mA at most).
+
+  How the report (§7, 9 Dec, user's wording) tells it: expected 1.8 mA for the deep-sleep build, measured 5.8 mA → 4 mA extra; later analysis of the log: ≈ 1 mA because an earlier idle-sleep build was measured, ≈ 3 mA most likely the radio awake while rejoining TTN after brown-out resets caused by the meter in the supply line. Capacitors were added between 5 V and GND to fix the dips; only afterwards did we realise the dips caused the rejoins, so the build was not measured again. **Decision (Hákon, 9 Dec evening):** with the dips fixed and deep sleep on, the report assumes the real product draws its estimate, **1.8 mA** (realistic day: 28 days on one 18650), and uses that number for the battery and solar analysis.
 - **To settle it (after the exam):** flash the real-product build (`-DCLASS_A_BUILD=1`, AGENTS.md §7), wait for the `# deep sleep:` line, then measure again. Then measure the parts one at a time: power LED (lift its resistor), sensor dividers, radio module.
+- **Motor moving (found by the user 9 Dec):** the whole system draws **220 mA** while the motor turns, i.e. ≈ 200 mA for the motor + ULN2003 on top of ≈ 20 mA of electronics (matches the 1 W estimate). The report (§7) uses the 220 mA as is.
 - **Not recorded:** which line the meter was in (5 V into RAW or 3.3 V). The current is the same on both sides of the linear regulator, so the comparison holds either way.
 - **Measuring tip:** with the meter in series the board resets (`# Reset: brown-out`) while the radio starts or sends (≈ 40 mA peaks through the meter's shunt). Use the mA range and read only once the radio has joined and gone quiet.
 
@@ -73,7 +76,7 @@ On mains, today's use is only about 0.9 kWh a year (a couple of kroner). So this
 | Radio while waiting | 2 | 10 | Class C = receiver on 24/7 (~14 mA); the radio never sleeps |
 | Microcontroller | 2 | 10 | Never sleeps: busy loop, ADC on, `#L` debug line every second, power LED on |
 | Supply and sensors | 3 | 9 | Linear 5 V → 3.3 V regulator (~34 % of the electronics' power is heat), LDR dividers always powered, brown-out problem open |
-| Measured | 1 → 6 | 10 | 2 Dec: the waiting current of both builds (17.2 mA and 5.8 mA). Still missing: each part on its own, the motor, and why the Class A build is 4 mA above the estimate |
+| Measured | 1 → 6 | 10 | 2 Dec: the waiting current of both builds (17.2 mA and 5.8 mA). The motor while turning: 220 mA for the whole system (9 Dec). Still missing: each part on its own, deep sleep itself, and why the Class A build is 3 mA above the estimate |
 | **Overall** | **4** | **10** | |
 
 ## Where the energy goes today
