@@ -1,6 +1,6 @@
 # IoT Smart Curtain — Technical Documentation & Setup
 
-This directory contains the course appendix documentation covering everything required to build, run, verify, and maintain the **IoT Smart Curtain** system: prerequisites, external library references, and program-block / function-level documentation for the firmware, backend, USB bridge, frontend, and deployment automation.
+This directory contains the documentation covering everything required to build, run, verify, and maintain the **IoT Smart Curtain** system: prerequisites, external library references, and program-block / function-level documentation for the firmware, backend, USB bridge, frontend, and deployment automation.
 
 ## Documentation Map
 
