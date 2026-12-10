@@ -1,6 +1,6 @@
 # Backend & USB Bridge Reference (`backend/` & `usb_bridge/`)
 
-Documents every module, class, database table, and function in the **FastAPI** backend and **USB serial bridge**.
+Documents every module, class, database table, and function in the **FastAPI** backend and **USB serial bridge**, implementing [`assets/iot_curtain_motor_backend_specification.md`](../assets/iot_curtain_motor_backend_specification.md) and [`assets/PROTOCOL_FINAL.md`](../assets/PROTOCOL_FINAL.md).
 
 ---
 
@@ -122,7 +122,7 @@ Zero DB/MQTT/FastAPI dependencies; driven entirely by [`backend/protocol.json`](
 
 ---
 
-## 8. USB Serial Bench Bridge ([`usb_bridge/mqtt_usb_bridge.py`](../usb_bridge/mqtt_usb_bridge.py))
+## 8. USB Serial Bench Bridge ([`usb_bridge/mqtt_usb_bridge.py`](../usb_bridge/mqtt_usb_bridge.py), [`usb_bridge/README.md`](../usb_bridge/README.md))
 
 | Function | Source | Role & Behavior |
 | :--- | :--- | :--- |

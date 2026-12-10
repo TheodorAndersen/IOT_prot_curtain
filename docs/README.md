@@ -11,6 +11,9 @@ This directory contains the course appendix documentation covering everything re
 | [BACKEND.md](BACKEND.md) | FastAPI backend modules (`config`, `models`, `protocol`, `db`, `device_manager`, `transport`, `main`), PostgreSQL schema, sync planner, and USB bridge |
 | [FRONTEND.md](FRONTEND.md) | React + Capacitor codebase architecture, routes, hooks, UI components, utilities, i18n, and Android/GCP build scripts |
 | [../assets/PROTOCOL_FINAL.md](../assets/PROTOCOL_FINAL.md) | Authoritative LoRaWAN `v4.1` binary byte protocol specification |
+| [../assets/iot_curtain_motor_backend_specification.md](../assets/iot_curtain_motor_backend_specification.md) | Backend specification (REST API contract, PostgreSQL schema, sync planner, and handshake state machine) |
+| [../assets/iot_curtain_motor_frontend_specification.md](../assets/iot_curtain_motor_frontend_specification.md) | Frontend specification (screens, interaction flows, confirm-before-send UX, and PWA/Capacitor requirements) |
+| [../assets/power/POWER_ANALYSIS.md](../assets/power/POWER_ANALYSIS.md) | Power measurements and battery-life analysis (Class C demo vs. Class A deep-sleep build) |
 | [../deploy/gcp/README.md](../deploy/gcp/README.md) | GCP Compute Engine + Nginx + Let's Encrypt HTTPS deployment guide |
 | [../deploy/android/README.md](../deploy/android/README.md) | Android PWA & Dockerized Capacitor APK build guide |
 | [../usb_bridge/README.md](../usb_bridge/README.md) | Optional PC USB-to-MQTT bench bridge (`usb-debug` profile) guide |

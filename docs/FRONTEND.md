@@ -1,6 +1,6 @@
 # Frontend, Mobile & Deployment Reference (`FrontEnd/` & `deploy/`)
 
-Documents every module, hook, component, utility, and build/deployment script across [`FrontEnd/src/`](../FrontEnd/src/) and [`deploy/`](../deploy/).
+Documents every module, hook, component, utility, and build/deployment script across [`FrontEnd/src/`](../FrontEnd/src/) and [`deploy/`](../deploy/), implementing [`assets/iot_curtain_motor_frontend_specification.md`](../assets/iot_curtain_motor_frontend_specification.md) and [`assets/PROTOCOL_FINAL.md`](../assets/PROTOCOL_FINAL.md).
 
 ---
 
@@ -87,6 +87,8 @@ main.tsx :: bootstrap() (hydrateNativeKeys -> render <App />)
 ---
 
 ## 7. Build, Container & Deployment Scripts (`deploy/` & Docker)
+
+See [`deploy/gcp/README.md`](../deploy/gcp/README.md) and [`deploy/android/README.md`](../deploy/android/README.md) for step-by-step usage guides.
 
 | File | Purpose |
 | :--- | :--- |

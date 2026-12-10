@@ -1,6 +1,6 @@
 # Firmware & TTN Formatter Reference (`firmware/` & `assets/`)
 
-Documents every program block, data structure, state machine, and function in [`firmware/smart_curtain/smart_curtain.ino`](../firmware/smart_curtain/smart_curtain.ino) (**fw v4.1f**, LoRaWAN protocol `v4.1`) and [`assets/ttn_payload_formatter.js`](../assets/ttn_payload_formatter.js).
+Documents every program block, data structure, state machine, and function in [`firmware/smart_curtain/smart_curtain.ino`](../firmware/smart_curtain/smart_curtain.ino) (**fw v4.1f**, LoRaWAN protocol [`v4.1`](../assets/PROTOCOL_FINAL.md)) and [`assets/ttn_payload_formatter.js`](../assets/ttn_payload_formatter.js).
 
 ---
 
